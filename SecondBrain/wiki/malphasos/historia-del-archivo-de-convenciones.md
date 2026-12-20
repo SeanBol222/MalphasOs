@@ -423,3 +423,32 @@ Lo que aquella separación demostró y conviene conservar aun sin ella: **el ver
 <!-- FIN DE LA COPIA LITERAL -->
 
 ## Cambios desde el 2026-12-20
+
+### 2026-12-20 — el archivo, adelgazado a lo que está en vigor
+
+Decidido por el usuario ese día. El archivo pasó de **191666** a **36735** bytes (`wc -c`): se quitaron las
+cadenas de «decía…», las listas de merges por ola y de cifras anteriores, las correcciones fechadas y los
+textos anulados que se conservaban, y la lista de los 78 nombres de migración (ahora: cuántas hay, la
+última y cómo listarlas). Las reglas siguen todas, cada lección del arnés de mutaciones en una línea, y
+cada regla del frontend en una línea. Todo lo quitado está arriba, en la copia literal. Arriba del archivo
+entró la regla de que allí no se deja traza en línea: se deja aquí.
+
+Lo que el archivo afirmaba y **dejó de afirmar por no ser cierto hoy**, al adelgazarlo:
+
+- «Consulta `SecondBrain/`: **58** notas»: son **59**, con esta nota (`find wiki -name '*.md'`, 2026-12-20).
+- «`Documentation/wiki/`, un wiki de **28** notas»: con `find` el 2026-12-20 hay **29** archivos `.md`
+  sin contar `index.md`, `log.md` ni `CONVENCIONES.md`. El archivo no decía cómo contaba, de modo que la
+  diferencia puede ser de criterio y no una nota nueva.
+- «Agregados de Generación 2 (`client`, `location`; `person` quedó en Generación 1)»: hoy son Generación 2
+  todos los módulos con agregados salvo `person`; el archivo pasa a decirlo así.
+- «`AggregateIdentityContractTest` … para los **diecisiete** agregados»: la prueba recorre el código
+  fuente (`Files.walk`, `extends AggregateRoot`), de modo que cubre todos los que haya; el número se quitó.
+- «Lo llevan los **cinco** que tienen colecciones: `client`, `person`, `work-order`, `equipment-type` y
+  `service-report`»: la lista no se recontó (el reporte es una fila desde `V59`); queda solo la regla.
+- «Borrado lógico **universal** con `b_estado_activo`»: no es universal; la pasada de wiki del 2026-12-20
+  midió 32 tablas con borrado lógico de 45. Queda «no en todas las tablas: ver [[esquema-bd-malphasos]]».
+- «Van **veintisiete** [reglas en el servicio] construidas»: el propio archivo decía que la cuenta no
+  recogía las de los protocolos y había que recontarla; se quitó el número y queda la regla.
+- «[la prueba de cobertura de OpenAPI] desde el 2026-09-28 la tienen los **seis**»: hoy hay más módulos
+  (`company`, `dataload`) y no se comprobó; queda la regla de que cada grupo la lleva.
+- El encabezado «Estado (actualizado el 2026-10-17, versión 1.0.0)», que no era cierto desde hacía meses.
