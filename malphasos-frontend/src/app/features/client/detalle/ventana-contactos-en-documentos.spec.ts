@@ -509,4 +509,45 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
       expect(rejilla.closest('.\\@container')).not.toBeNull();
     });
   });
+
+  describe('casos límite (QA, ronda completa 2)', () => {
+    const conDos = {
+      ...CLIENTE,
+      telefonos: [tel('t1', '601 000 0001', true), tel('t2', '601 000 0002', true)],
+      telefonosEnDocumentos: ['t1', 't2'],
+    };
+
+    it('con solo dos teléfonos y los dos escogidos no hay otro que apagar: no dice «quite antes uno»', async () => {
+      await abrir(conDos);
+
+      expect(cuenta('telefonos')).toBe('2 de 2');
+      expect(bloque('telefonos').querySelector('[data-lleno]')).toBeNull();
+      expect(texto(bloque('telefonos').querySelector('[data-cuenta] .sr-only'))).toBe('2 de 2');
+    });
+
+    it('con un solo teléfono escogido, la cuenta es «1 de 1», no «1 de 2»', async () => {
+      await abrir({
+        ...CLIENTE,
+        telefonos: [tel('t1', '601 000 0001', true)],
+        telefonosEnDocumentos: ['t1'],
+      });
+
+      expect(cuenta('telefonos')).toBe('1 de 1');
+    });
+
+    it('mientras guarda, la equis se apaga con aria-disabled', async () => {
+      await abrir();
+      const equis = raiz().querySelector<HTMLButtonElement>('[data-cerrar]')!;
+      expect(equis.getAttribute('aria-disabled')).toBeNull();
+      await marcar('c3');
+      guardar().click();
+      await asentar(fixture);
+
+      expect(equis.getAttribute('aria-disabled')).toBe('true');
+      http.expectOne({ method: 'PATCH', url: URL_ESCOGER }).flush(CLIENTE);
+      await asentar(fixture);
+      http.match(URL).forEach((p) => p.flush(CLIENTE));
+      await asentar(fixture);
+    });
+  });
 });

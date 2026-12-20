@@ -332,6 +332,19 @@ describe('Equipos de un area', () => {
       expect(document.activeElement).toBe(botonDe(raiz(), 'Registrar equipo'));
     });
 
+    it('cancelar «Pasar equipos a otra área» devuelve el foco a ese botón, no a «Registrar equipo» (QA)', async () => {
+      await abrir();
+      const pasar = botonDe(raiz(), 'Pasar equipos a otra área');
+      pulsarConFoco(pasar);
+      await atenderVentana();
+
+      botonDe(raiz().querySelector('[role="dialog"]')!, 'Cancelar').click();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(botonDe(raiz(), 'Pasar equipos a otra área'));
+    });
+
     it('«Pasar equipos a otra área» abre su ventana, y al terminar la ficha dice qué pasó', async () => {
       await abrir();
       const pasar = botonDe(raiz(), 'Pasar equipos a otra área');

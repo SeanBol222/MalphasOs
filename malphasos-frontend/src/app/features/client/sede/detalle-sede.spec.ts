@@ -1077,4 +1077,118 @@ describe('Ficha de una sede', () => {
       expect(botones()).not.toContain('Cerrar sede');
     });
   });
+
+  describe('casos límite al cerrar y añadir áreas (QA, ronda completa 2)', () => {
+    it('si los recuentos no llegan, «Cerrar» no afirma que el área no tiene equipos', async () => {
+      TestBed.resetTestingModule();
+      montar(TODO);
+      await abrir();
+      http
+        .match((r) => r.url === URL_CONTEOS)
+        .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+      http.match(URL_ORDENES).forEach((p) => p.flush(ORDENES));
+      await asentar(fixture);
+
+      pulsar(botonDe(acciones('a3'), 'Cerrar'));
+      await asentar(fixture);
+
+      expect(limpio(avisoDe('a3'))).toBe('¿Cerrar el área Almacén? No se puede volver a abrir.');
+    });
+
+    it('«Añadir área» dos veces mientras guarda la manda una sola', async () => {
+      await abrir();
+      pulsar(raiz().querySelector<HTMLElement>('[data-nueva-area]')!);
+      const campo = raiz().querySelector<HTMLInputElement>('#areaNueva')!;
+      campo.value = 'Quirófanos';
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      const anadir = botonDe(raiz().querySelector('#nueva-area')!, 'Añadir área');
+      pulsar(anadir);
+      await asentar(fixture);
+      expect(anadir.getAttribute('aria-disabled')).toBe('true');
+      pulsar(anadir);
+      await asentar(fixture);
+
+      http.expectOne({ method: 'POST', url: URL_AREAS }).flush({ id: 'a5' });
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, SEDE);
+      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+    });
+
+    it('«Confirmar cierre» dos veces mientras cierra lo manda una sola', async () => {
+      await abrirConTodo();
+      pulsar(botonDe(acciones('a3'), 'Cerrar'));
+      const confirmar = botonDe(acciones('a3'), 'Confirmar cierre');
+      pulsar(confirmar);
+      await asentar(fixture);
+      pulsar(confirmar);
+      await asentar(fixture);
+
+      http.expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` }).flush(null);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, SEDE);
+      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+      await atenderRefresco(fixture, http, `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`, CONTEOS);
+      await atenderRefresco(fixture, http, URL_ORDENES, ORDENES);
+    });
+
+    it('tras cerrar un área, pasar equipos de otra dice solo lo que pasó, no el cierre de antes', async () => {
+      await abrirConTodo();
+      pulsar(botonDe(acciones('a3'), 'Cerrar'));
+      pulsar(botonDe(acciones('a3'), 'Confirmar cierre'));
+      await asentar(fixture);
+      http.expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` }).flush(null);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, SEDE);
+      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+      await atenderRefresco(fixture, http, `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`, CONTEOS);
+      await atenderRefresco(fixture, http, URL_ORDENES, ORDENES);
+      expect(limpio(raiz().querySelector('[role="status"]'))).toBe('Se cerró el área Almacén.');
+
+      pulsar(botonDe(acciones('a1'), 'Cerrar'));
+      pulsar(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+      await atenderVentana();
+      fixture.debugElement.query(By.directive(VentanaPasarEquipos)).componentInstance.pasados.emit({
+        origen: 'Urgencias',
+        destino: 'Consulta externa',
+        pasaron: 34,
+        quedan: 0,
+        origenAbierta: true,
+        rechazados: [],
+        noEnviados: 0,
+        sinConfirmar: 0,
+        fallo: '',
+      });
+      await asentar(fixture);
+
+      expect(limpio(raiz().querySelector('[role="status"]'))).not.toContain('Se cerró');
+      http.match(() => true).forEach((p) => p.flush([]));
+    });
+
+    it('tras un 409 de «tiene equipos», volver a pedir el cierre no arrastra ese fallo como error', async () => {
+      await abrir();
+      pulsar(botonDe(acciones('a3'), 'Cerrar'));
+      pulsar(botonDe(acciones('a3'), 'Confirmar cierre'));
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` })
+        .flush({ code: 'ERR_CLIENT_012' }, { status: 409, statusText: 'Conflict' });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush(p.request.url === URL_AREAS ? AREAS : SEDE));
+      await asentar(fixture);
+
+      for (const nombre of ['Entendido', 'Cancelar']) {
+        const boton = [...acciones('a3').querySelectorAll('button')].find(
+          (b) => limpio(b) === nombre,
+        );
+        boton?.click();
+      }
+      await asentar(fixture);
+      pulsar(botonDe(acciones('a3'), 'Cerrar'));
+      await asentar(fixture);
+
+      expect(avisoDe('a3')?.querySelector('[data-fallo-al-cerrar]') ?? null).toBeNull();
+      expect(raiz().querySelector('[role="alert"]')).toBeNull();
+    });
+  });
 });

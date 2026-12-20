@@ -681,6 +681,26 @@ describe('Alta de una persona', () => {
       expect(cancelado).toHaveBeenCalledTimes(1);
     });
 
+    it('mientras da de alta a un ingeniero, «Cancelar» no la cierra ni corta el alta (QA)', async () => {
+      montarEnVentana('ingeniero');
+      const cancelado = vi.fn();
+      fixture.componentInstance.cancelado.subscribe(cancelado);
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      escribir('correo-0', 'grace@armada.mil');
+      enviar();
+      await asentar(fixture);
+
+      botonDe(raiz(), 'Cancelar').click();
+      await asentar(fixture);
+
+      expect(cancelado).not.toHaveBeenCalled();
+      http
+        .expectOne(`${URL}/engineers`)
+        .flush({ code: 'ERR_KEYCLOAK_001' }, { status: 409, statusText: 'Conflict' });
+      await asentar(fixture);
+    });
+
     it('lo que rechaza el servidor va justo encima del pie, fuera de lo que se desplaza', async () => {
       montarEnVentana('ingeniero');
       rellenarLoComun();

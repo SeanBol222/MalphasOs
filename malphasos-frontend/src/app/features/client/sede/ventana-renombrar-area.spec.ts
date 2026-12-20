@@ -86,6 +86,29 @@ describe('Ventana de renombrar un área', () => {
     expect(renombrada).toBe(1);
   });
 
+  it('el nombre viaja sin los espacios de alrededor (QA)', async () => {
+    await abrir();
+    escribir('  Urgencias adultos  ');
+    await guardar();
+
+    const cambio = http.expectOne({ method: 'PATCH', url: URL_AREA });
+    expect(cambio.request.body).toEqual({ nombre: 'Urgencias adultos' });
+    cambio.flush({ id: 'a1' });
+    await asentar(fixture);
+  });
+
+  it('un nombre de 51 caracteres no llega al servidor; uno de 50 sí (QA)', async () => {
+    await abrir();
+    escribir('A'.repeat(51));
+    await guardar();
+    http.expectNone({ method: 'PATCH', url: URL_AREA });
+
+    escribir('A'.repeat(50));
+    await guardar();
+    http.expectOne({ method: 'PATCH', url: URL_AREA }).flush({ id: 'a1' });
+    await asentar(fixture);
+  });
+
   it('un nombre vacío o de espacios no llega al servidor, y lo dice', async () => {
     await abrir();
     escribir('   ');

@@ -1709,6 +1709,359 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
     });
   });
 
+  describe('casos límite (QA, ronda completa 2)', () => {
+    /** Escoge el PDF, pide leerlo y el servidor responde {@code status} con su Retry-After. */
+    async function fallarAlLeer(status: number, code: string, retryAfter: string): Promise<void> {
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      http
+        .expectOne(URL_LEER)
+        .flush({ code }, { status, statusText: 'Ocupado', headers: { 'Retry-After': retryAfter } });
+      await asentar(fixture);
+    }
+    const falloDeSubida = () => texto(raiz().querySelector('[data-fallo-subida]'));
+
+    it('un k de exactamente 1 se guarda; uno de 0,99 no', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: { ...PROPUESTA, resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false } },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const k = raiz().querySelector('[data-fila="0"] [id^="certificado-k-"]')!.id;
+
+      await escribir(k, '1');
+      expect(estado()).toBe('Todo listo para guardar.');
+
+      await escribir(k, '0,99');
+      expect(estado()).toBe('Falta 1 cosa para guardar: el k de °C es desde 1.');
+    });
+
+    it.each([
+      ['0', 'en un momento'],
+      ['59', 'en unos 59 segundos'],
+      ['60', 'en un minuto'],
+      ['150', 'en unos 3 minutos'],
+      ['600', 'en unos 10 minutos'],
+    ])('503 040 con Retry-After %s dice «%s»', async (retryAfter, cuando) => {
+      await abrir();
+      await fallarAlLeer(503, 'ERR_EQUIPMENT_040', retryAfter);
+
+      expect(falloDeSubida()).toBe(
+        `El certificado no se pudo revisar ahora. Vuelva a intentarlo ${cuando}. El archivo sigue aquí.`,
+      );
+    });
+
+    it.each([
+      ['90', '2 minutos'],
+      ['30', '1 minuto'],
+      ['61', '2 minutos'],
+    ])(
+      '429 con Retry-After %s cuenta los minutos hacia arriba: «%s»',
+      async (retryAfter, cuando) => {
+        await abrir();
+        await fallarAlLeer(429, 'ERR_EQUIPMENT_035', retryAfter);
+
+        expect(falloDeSubida()).toBe(
+          `Ya se leyeron muchos certificados en la última hora. Vuelva a intentarlo en ${cuando}: el archivo sigue aquí.`,
+        );
+      },
+    );
+
+    it('un 429 sin Retry-After dice «más tarde», y no «en un momento» como el 040', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      http
+        .expectOne(URL_LEER)
+        .flush({ code: 'ERR_EQUIPMENT_035' }, { status: 429, statusText: 'Too Many Requests' });
+      await asentar(fixture);
+
+      expect(falloDeSubida()).toBe(
+        'Ya se leyeron muchos certificados en la última hora. Vuelva a intentarlo más tarde: el archivo sigue aquí.',
+      );
+    });
+
+    it('subido sin leer, nada de una propuesta se pinta aunque el servidor la mandara (R20)', async () => {
+      await abrir(false);
+      await escoger(pdf());
+      await pulsar('Subir el PDF');
+      await responderA(
+        fixture,
+        http,
+        URL_SUBIR,
+        lectura({
+          estado: 'SUBIDA',
+          propuesta: { ...PROPUESTA, serie: { valor: 'OTRA-9999', pagina: 1, coincide: false } },
+        }),
+        CREADO,
+      );
+      await responderALasUnidades(fixture, http);
+
+      expect(raiz().querySelector('[data-a-mano]')).not.toBeNull();
+      expect(campo('certificado').value).toBe('LE-2025-0398');
+      expect(raiz().querySelector('[data-ver-en-pdf]')).toBeNull();
+      expect(raiz().querySelector('[id$="-nota"]')).toBeNull();
+      expect(raiz().querySelector('[data-revise]')).toBeNull();
+      expect(raiz().querySelector('[data-serie]')).toBeNull();
+      expect(estado()).toBe('Todo listo para guardar.');
+    });
+
+    it('lo que había antes dice cada U de hoy con su k', async () => {
+      await abrir(true, {
+        ...PATRON,
+        incertidumbres: [{ idUnidad: ID_CELSIUS, incertidumbre: 0.25, factorCobertura: 2 }],
+      });
+      await leer();
+
+      expect(texto(raiz().querySelector('[data-antes]'))).toContain('0,25 (k = 2)');
+    });
+
+    it('dos filas de la misma unidad no se guardan: hay que quitar una', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+            incertidumbres: [
+              PROPUESTA.incertidumbres![0],
+              { ...PROPUESTA.incertidumbres![0], incertidumbre: 0.4, punto: '10 °C' },
+            ],
+          },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+
+      expect(estado()).toBe('Falta 1 cosa para guardar: quitar una de las dos filas de °C.');
+      expect(guardar().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('pulsar «Guardar» otra vez mientras guarda no manda una segunda confirmación', async () => {
+      await abrir();
+      await leer();
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+
+      guardar().click();
+      await asentar(fixture);
+      guardar().click();
+      await asentar(fixture);
+
+      // expectOne falla si salieron dos (responderA contestaría la primera y se tragaría la otra).
+      http.expectOne(URL_CONFIRMAR).flush(PATRON);
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-guardado]')).not.toBeNull();
+    });
+
+    it('si la ventana se destruye mientras lee, la petición se corta', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      const peticion = http.expectOne(URL_LEER);
+
+      fixture.destroy();
+
+      expect(peticion.cancelled).toBe(true);
+    });
+
+    it('un archivo vacío no se escoge, y lo dice', async () => {
+      await abrir();
+      await escoger(pdf('vacio.pdf', 0));
+
+      expect(texto(raiz().querySelector('[data-aviso-archivo]'))).toBe(
+        'Ese archivo está vacío: escoja el PDF del certificado.',
+      );
+      expect(raiz().querySelector('[data-archivo]')).toBeNull();
+    });
+
+    it('si el servidor perdió la clave (034) y se sube sin leer, el paso se llama «Escribir los datos»', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        { code: 'ERR_EQUIPMENT_034' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      botonDe(raiz().querySelector<HTMLElement>('[data-fallo-subida]')!, 'Subir el PDF').click();
+      await asentar(fixture);
+      await responderA(
+        fixture,
+        http,
+        URL_SUBIR,
+        lectura({ estado: 'SUBIDA', propuesta: null }),
+        CREADO,
+      );
+      await responderALasUnidades(fixture, http);
+
+      expect(texto(raiz().querySelector('[aria-current="step"]'))).toContain('Escribir los datos');
+    });
+
+    it('un archivo que el servidor no puede abrir (032) tampoco se vuelve a ofrecer', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        { code: 'ERR_EQUIPMENT_032' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(raiz().querySelector('[data-archivo]')).toBeNull();
+      expect(botonDe(dialogo(), 'Leer certificado')).toBeTruthy();
+    });
+
+    it('un dato dudoso sin valor queda vacío para escribirlo, no se rellena con lo de hoy', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: { ...PROPUESTA, rango: { valor: null, pagina: 1, dudoso: true } },
+        }),
+      );
+
+      expect(campo('rango').value).toBe('');
+    });
+
+    it('a mano, las filas son las U de hoy del patrón', async () => {
+      await abrir(true, {
+        ...PATRON,
+        incertidumbres: [{ idUnidad: ID_CELSIUS, incertidumbre: 0.25, factorCobertura: 2 }],
+      });
+      await leer(lectura({ estado: 'FALLIDA', motivo: 'SERVICIO_NO_RESPONDE', propuesta: null }));
+      await pulsar('Escribir a mano');
+      await responderALasUnidades(fixture, http);
+
+      expect(raiz().querySelectorAll('[data-fila]')).toHaveLength(1);
+      expect(filaU().value).toBe('0,25');
+    });
+
+    it('volver a leer olvida lo comparado y la serie confirmada: se revisan otra vez', async () => {
+      const otraSerie = lectura({
+        propuesta: { ...PROPUESTA, serie: { valor: 'TH-9999', pagina: 1, coincide: false } },
+      });
+      await abrir();
+      await leer(otraSerie);
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const antes = estado();
+      await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+      await marcar(raiz().querySelector('[data-confirmar-serie]')!);
+      expect(estado()).toBe('Todo listo para guardar.');
+
+      // Con otra serie, el pie ofrece «Escoger otro PDF» en vez de «Atrás».
+      await pulsar('Escoger otro PDF');
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(fixture, http, URL_LEER, otraSerie, CREADO);
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+
+      expect(estado()).toBe(antes);
+      expect(
+        raiz().querySelector<HTMLInputElement>('[data-confirmar-serie] input[type="checkbox"]')!
+          .checked,
+      ).toBe(false);
+    });
+
+    it('«Ya la comparé» se puede desmarcar, y el dato vuelve a pedir revisión', async () => {
+      await abrir();
+      await leer();
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const antes = estado();
+      const comparado = raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!;
+
+      await marcar(comparado);
+      expect(estado()).toBe('Todo listo para guardar.');
+      await marcar(comparado);
+      expect(estado()).toBe(antes);
+    });
+
+    it('una fila añadida nace con k = 2', async () => {
+      await abrir();
+      await leer();
+      await pulsar('Añadir una unidad');
+
+      const tercera = raiz().querySelectorAll('[data-fila]')[2];
+      expect(tercera.querySelector<HTMLInputElement>('[id^="certificado-k-"]')!.value).toBe('2');
+    });
+
+    it('el número del certificado viaja sin los espacios de alrededor', async () => {
+      await abrir();
+      await leer();
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+      await escribir('certificado-certificado', '  LE-2026-0500  ');
+
+      await pulsar('Guardar');
+      const peticion = http.expectOne(URL_CONFIRMAR);
+      expect(peticion.request.body.certificado).toBe('LE-2026-0500');
+      peticion.flush(PATRON);
+      await asentar(fixture);
+    });
+
+    it('a mano y sin ninguna U, el resumen dice que no hay incertidumbres declaradas', async () => {
+      await abrir();
+      await leer(lectura({ estado: 'FALLIDA', motivo: 'SERVICIO_NO_RESPONDE', propuesta: null }));
+      await pulsar('Escribir a mano');
+      await responderALasUnidades(fixture, http);
+
+      await pulsar('Guardar');
+      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+
+      expect(texto(raiz().querySelector('[data-resumen]'))).toContain(
+        'Sin incertidumbres declaradas.',
+      );
+    });
+
+    it('el foco queda atrapado en la ventana: las dos anclas de la trampa la rodean', async () => {
+      await abrir();
+
+      const anclas = raiz().querySelectorAll('.cdk-focus-trap-anchor');
+      expect(anclas).toHaveLength(2);
+      expect(anclas[0].nextElementSibling).toBe(dialogo());
+      expect(anclas[1].previousElementSibling).toBe(dialogo());
+    });
+
+    it('el selector de archivos solo ofrece PDF, también el de «Escoger otro»', async () => {
+      await abrir();
+      const accept = () => raiz().querySelector('#certificado-archivo')!.getAttribute('accept');
+      expect(accept()).toBe('application/pdf,.pdf');
+
+      await escoger(pdf());
+      expect(raiz().querySelector('[data-archivo]')).not.toBeNull();
+      expect(accept()).toBe('application/pdf,.pdf');
+    });
+
+    it('mientras lee dice cuánto suele tardar', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      expect(texto(dialogo())).toContain('Suele tardar menos de un minuto.');
+      await responderA(fixture, http, URL_LEER, lectura(), CREADO);
+      await responderALasUnidades(fixture, http);
+    });
+
+    it('el vencimiento nunca se toma de la propuesta, aunque el servidor lo mandara', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            vencimientoCertificado: { valor: '2030-01-01', pagina: 1, dudoso: true },
+          } as PropuestaDeCertificado,
+        }),
+      );
+
+      expect(campo('vencimientoCertificado').value).toBe('');
+      expect(nota('vencimientoCertificado')).toBe('No viene en el certificado: escríbala.');
+      expect(raiz().querySelector('[data-dato="vencimientoCertificado"] [data-revise]')).toBeNull();
+    });
+  });
+
   describe('la ventana', () => {
     it('al abrirse, el foco va a la equis; Escape la cierra sin nada en curso', async () => {
       await abrir();

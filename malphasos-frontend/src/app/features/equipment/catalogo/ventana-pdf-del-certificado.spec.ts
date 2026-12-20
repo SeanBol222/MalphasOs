@@ -66,6 +66,17 @@ describe('La ventana del PDF de un certificado', () => {
 
   const raiz = () => fixture.nativeElement as HTMLElement;
 
+  it('el foco queda atrapado en la ventana: las dos anclas de la trampa la rodean (QA)', async () => {
+    const dialogo = raiz().querySelector('[role="dialog"]')!;
+    const anclas = raiz().querySelectorAll('.cdk-focus-trap-anchor');
+
+    expect(anclas).toHaveLength(2);
+    expect(anclas[0].nextElementSibling).toBe(dialogo);
+    expect(anclas[1].previousElementSibling).toBe(dialogo);
+    http.expectOne(() => true).flush(new Blob(['%PDF-1.7']));
+    await asentar(fixture);
+  });
+
   it('pide el PDF por su huella, lo muestra y lo descarga sin pedirlo otra vez', async () => {
     expect(raiz().querySelector('[role="status"]')?.textContent).toContain('Trayendo el PDF');
     http.expectOne(URL_PDF).flush(new Blob(['%PDF-1.7']), {

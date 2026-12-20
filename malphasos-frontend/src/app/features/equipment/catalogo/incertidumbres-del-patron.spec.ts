@@ -189,6 +189,26 @@ describe('Incertidumbres de un equipo patron', () => {
     expect(TestBed.inject(Router).url).toBe('/catalogo/patrones');
   });
 
+  it('un k con coma decimal viaja como el número que dice, no como NaN (QA)', async () => {
+    await abrir('pat1');
+    await elegirUnidad(ID_CELSIUS);
+    boton('Añadir').click();
+    await asentar(fixture);
+    await escribir(campo('U en °C'), '0,3');
+    await escribir(campo('k en °C'), '2,25');
+    guardar().click();
+    await asentar(fixture);
+
+    const peticion = http.expectOne({ method: 'PATCH', url: URL_INCERTIDUMBRES('pat1') });
+    expect(peticion.request.body.incertidumbres[1]).toEqual({
+      idUnidad: ID_CELSIUS,
+      incertidumbre: 0.3,
+      factorCobertura: 2.25,
+    });
+    peticion.flush(PATRONES_CON_INCERTIDUMBRE[0]);
+    await atenderRecargas();
+  });
+
   it('quitar la unica unidad y guardar manda la lista vacia, que las quita todas', async () => {
     await abrir('pat1');
     (raiz().querySelector('[aria-label="Quitar kg"]') as HTMLButtonElement).click();

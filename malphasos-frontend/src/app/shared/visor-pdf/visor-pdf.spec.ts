@@ -228,6 +228,19 @@ describe('El visor del PDF', () => {
         expect(boton(raiz, 'Alejar').hasAttribute('aria-disabled')).toBe(false);
       });
 
+      it('en el 100 % «Alejar» no hace nada: ni baja del primer nivel ni vuelve a dibujar', async () => {
+        const dibujar = vi.fn(hojasConAltura([]));
+        const fixture = montarConZoom(dibujar);
+        await asentar(fixture);
+        const raiz = fixture.nativeElement as HTMLElement;
+
+        boton(raiz, 'Alejar').click();
+        await asentar(fixture);
+
+        expect(raiz.querySelector('[data-nivel]')?.textContent?.trim()).toBe('100 %');
+        expect(dibujar).toHaveBeenCalledTimes(1);
+      });
+
       it('la hoja que se estaba mirando sigue a la vista al acercar', async () => {
         const llevadas: string[] = [];
         const fixture = montarConZoom(hojasConAltura(llevadas));
@@ -288,6 +301,46 @@ describe('El visor del PDF', () => {
         expect(fuente.replace(/\/\*[\s\S]*?\*\//g, ''), pieza).not.toContain(pieza);
         expect(configuracion, pieza).not.toContain(pieza);
       }
+    });
+  });
+
+  describe('ir a una hoja: casos límite (QA, ronda completa 2)', () => {
+    /** Dibuja tres hojas después de una espera, como pdf.js, y anota a cuáles se llevó la vista. */
+    function tresHojasTarde(llevadas: string[]): DibujarPdf {
+      return async (_direccion, contenedor) => {
+        await Promise.resolve();
+        contenedor.replaceChildren();
+        for (const numero of [1, 2, 3]) {
+          const hoja = document.createElement('canvas');
+          hoja.dataset['hoja'] = String(numero);
+          hoja.scrollIntoView = () => llevadas.push(hoja.dataset['hoja']!);
+          contenedor.append(hoja);
+        }
+
+        return 3;
+      };
+    }
+
+    it('la hoja pedida mientras dibuja se trae a la vista cuando el dibujo termina', async () => {
+      const llevadas: string[] = [];
+      const fixture = montar(false, tresHojasTarde(llevadas));
+      fixture.componentRef.setInput('irAHoja', { numero: 2 });
+      await asentar(fixture);
+
+      expect(llevadas).toEqual(['2']);
+    });
+
+    it('con otro PDF, la misma hoja pedida se vuelve a traer a la vista en el nuevo', async () => {
+      const llevadas: string[] = [];
+      const fixture = montar(false, tresHojasTarde(llevadas));
+      fixture.componentRef.setInput('irAHoja', { numero: 3 });
+      await asentar(fixture);
+      expect(llevadas).toEqual(['3']);
+
+      fixture.componentRef.setInput('direccion', 'blob:prueba/2');
+      await asentar(fixture);
+
+      expect(llevadas).toEqual(['3', '3']);
     });
   });
 

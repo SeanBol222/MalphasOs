@@ -1108,5 +1108,137 @@ describe('Equipos patrón', () => {
 
       expect(raiz().querySelector<HTMLInputElement>('#patronCertificado')!.value).toBe('LE-2026-0412');
     });
+
+    describe('casos límite (QA, ronda completa 2)', () => {
+      const CON_PDF_NUEVO = {
+        ...NUEVO,
+        certificadoPdf: { ...CON_CERTIFICADO[0].certificadoPdf, huella: 'a'.repeat(64), nombre: 'certificado-TH-0000-2026.pdf' },
+      };
+
+      /** Guarda en la ventana y responde {@code status} sin cuerpo: no se sabe cómo quedó el patrón. */
+      async function guardarSinRespuesta(ventana: HTMLElement): Promise<void> {
+        botonDe(ventana, 'Guardar').click();
+        await asentar(fixture);
+        await responderA(fixture, http, `${URL}/p9/certificates`, null, { status: 0, statusText: 'Unknown' });
+        http.match(URL).forEach((peticion) => peticion.flush(CON_CERTIFICADO));
+        await asentar(fixture);
+      }
+
+      it('si tras un guardado incierto el segundo sale bien, al cerrar no vuelve a pedir el patrón y deja guardar', async () => {
+        const ventana = await irAGuardarUnCertificadoNuevo();
+        await guardarSinRespuesta(ventana);
+
+        botonDe(ventana, 'Guardar').click();
+        await asentar(fixture);
+        await responderA(fixture, http, `${URL}/p9/certificates`, CON_PDF_NUEVO);
+        http.match(URL).forEach((peticion) => peticion.flush([CON_PDF_NUEVO]));
+        await asentar(fixture);
+        botonDe(ventana, 'Cerrar').click();
+        await asentar(fixture);
+
+        http.expectNone(`${URL}/p9`);
+        expect(guardarCambios().disabled).toBe(false);
+        expect(raiz().querySelector('[data-por-recargar]')).toBeNull();
+      });
+
+      it('«Ver el PDF» del paso 3 cierra la ventana de leer y abre el PDF recién guardado', async () => {
+        const ventana = await irAGuardarUnCertificadoNuevo();
+        botonDe(ventana, 'Guardar').click();
+        await asentar(fixture);
+        await responderA(fixture, http, `${URL}/p9/certificates`, CON_PDF_NUEVO);
+        http.match(URL).forEach((peticion) => peticion.flush([CON_PDF_NUEVO]));
+        await asentar(fixture);
+
+        botonDe(ventana, 'Ver el PDF').click();
+        await asentar(fixture);
+        http.expectOne(`${URL}/p9/certificates/${'a'.repeat(64)}`).flush(new Blob(['%PDF-1.7']));
+        await asentar(fixture);
+
+        expect(raiz().querySelector('app-ventana-leer-certificado')).toBeNull();
+        expect(texto(raiz().querySelector('[data-pdf-del-certificado] h2'))).toBe('certificado-TH-0000-2026.pdf');
+      });
+
+      it('«Descargar» pulsado otra vez mientras descarga no lo pide dos veces', async () => {
+        await abrirConCertificado();
+        const clicOriginal = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = () => undefined;
+        try {
+          const descargar = raiz().querySelector<HTMLButtonElement>('[data-descargar-pdf]')!;
+          descargar.click();
+          await asentar(fixture);
+          expect(descargar.getAttribute('aria-disabled')).toBe('true');
+          descargar.click();
+          await asentar(fixture);
+
+          http.expectOne(`${URL}/p9/certificates/${'f'.repeat(64)}`).flush(new Blob(['%PDF-1.7']));
+          await asentar(fixture);
+        } finally {
+          HTMLAnchorElement.prototype.click = clicOriginal;
+        }
+      });
+
+      it('si se cancela el patrón mientras se vuelve a pedir, lo que llega no lo vuelve a abrir', async () => {
+        const ventana = await irAGuardarUnCertificadoNuevo();
+        await guardarSinRespuesta(ventana);
+        botonDe(ventana, 'Cancelar').click();
+        await asentar(fixture);
+        const recarga = http.expectOne(`${URL}/p9`);
+
+        boton('Cancelar').click();
+        await asentar(fixture);
+        expect(raiz().querySelector('[data-ventana-de-alta]')).toBeNull();
+        recarga.flush(NUEVO);
+        await asentar(fixture);
+
+        expect(raiz().querySelector('[data-ventana-de-alta]')).toBeNull();
+      });
+
+      it('si volver a pedir el patrón falla, lo dice y sigue sin dejar guardar', async () => {
+        const ventana = await irAGuardarUnCertificadoNuevo();
+        await guardarSinRespuesta(ventana);
+        botonDe(ventana, 'Cancelar').click();
+        await asentar(fixture);
+
+        await responderA(fixture, http, `${URL}/p9`, null, { status: 503, statusText: 'Unavailable' });
+
+        expect(texto(raiz().querySelector('[data-por-recargar]'))).toBe(
+          'No se pudo volver a pedir el patrón: cierre esta ventana y ábralo de nuevo antes de guardar.',
+        );
+        expect(guardarCambios().disabled).toBe(true);
+      });
+
+      it('cancelar olvida la recarga pendiente: al volver a abrir el patrón se puede guardar', async () => {
+        const ventana = await irAGuardarUnCertificadoNuevo();
+        await guardarSinRespuesta(ventana);
+        botonDe(ventana, 'Cancelar').click();
+        await asentar(fixture);
+        const recarga = http.expectOne(`${URL}/p9`);
+
+        boton('Cancelar').click();
+        await asentar(fixture);
+        await abrirFicha('Termohigrómetro de ejemplo');
+
+        expect(raiz().querySelector('[data-por-recargar]')).toBeNull();
+        expect(guardarCambios().disabled).toBe(false);
+        recarga.flush(NUEVO);
+        await asentar(fixture);
+      });
+
+      it('quien sube certificados pero no tiene la de lectura no ve «Ver» ni «Descargar»', async () => {
+        await abrirConCertificado(['equipment.read', 'equipment.write', 'equipment-certificate.write']);
+
+        expect(raiz().querySelector('[data-leer-certificado]')).not.toBeNull();
+        expect(raiz().querySelector('[data-ver-pdf]')).toBeNull();
+        expect(raiz().querySelector('[data-descargar-pdf]')).toBeNull();
+      });
+
+      it('sin clave en el servidor, la ventana que se abre es la de subir el PDF, no la de leer', async () => {
+        await abrirConCertificado(ADMIN, false);
+        raiz().querySelector<HTMLButtonElement>('[data-leer-certificado]')!.click();
+        await asentar(fixture);
+
+        expect(texto(raiz().querySelector('app-ventana-leer-certificado h2'))).toBe('Subir el PDF del certificado');
+      });
+    });
   });
 });

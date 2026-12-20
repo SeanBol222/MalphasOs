@@ -602,6 +602,105 @@ describe('Ventana de pasar equipos a otra área', () => {
     expect(raiz().querySelector('[data-sin-equipos]')).not.toBeNull();
     expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
   });
+
+  describe('casos límite (QA, ronda completa 2)', () => {
+    /** Como abrir(), con el área de origen y las sedes que se den. */
+    async function abrirCon(area: object, sedes: object[]): Promise<void> {
+      fixture.detectChanges();
+      await responder((p) => p.url === `${API}/service-areas/a1`, area);
+      await responder((p) => p.url === `${API}/service-areas/a1/equipments`, EQUIPOS);
+      await responder((p) => p.url === `${API}/headquarters/s1`, SEDE);
+      await responder((p) => p.url === `${API}/clients/c1`, CLIENTE);
+      await responder((p) => p.url === `${API}/headquarters/summary`, sedes);
+      await responder((p) => p.url === `${API}/client-equipments/overview`, NOMBRES);
+    }
+    const casilla = (id: string) => fila(id).querySelector<HTMLInputElement>('input')!;
+
+    it('mientras pasa, la equis se apaga con aria-disabled', async () => {
+      await abrir();
+      expect(raiz().querySelector('[data-cerrar]')!.getAttribute('aria-disabled')).toBeNull();
+      await elegirDestino();
+      await enviar();
+
+      expect(raiz().querySelector('[data-cerrar]')!.getAttribute('aria-disabled')).toBe('true');
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .flush({ trasladados: ['e1aaaa-1', 'e2bbbb-2', 'e3cccc-3'], rechazados: [] });
+      await atenderRecargas([]);
+    });
+
+    it('una sede sin otras áreas abiertas lo dice', async () => {
+      const soloElOrigen = [
+        { ...SEDES[0], areas: [SEDES[0].areas[0], SEDES[0].areas[2]] },
+        SEDES[1],
+      ];
+      await abrirCon(AREA, soloElOrigen);
+
+      expect(texto(raiz().querySelector('[data-sede-sin-areas]'))).toBe(
+        'Esta sede no tiene otras áreas abiertas. Elija otra sede.',
+      );
+    });
+
+    it('lo que se quitó de la lista no vuelve a marcarse cuando la lista se refresca', async () => {
+      await abrir();
+      casilla('e2bbbb-2').click();
+      await asentar(fixture);
+      expect(casilla('e2bbbb-2').checked).toBe(false);
+
+      // La lista vuelve distinta (otro registró un equipo): con la misma, la caché ni avisaría.
+      void TestBed.inject(QueryClient).invalidateQueries();
+      await atenderRecargas([
+        ...EQUIPOS,
+        { id: 'e5eeee-5', codigoInterno: 'E5E5E5', serie: 'SN-0005', estadoActivo: true },
+      ]);
+
+      expect(casilla('e2bbbb-2').checked).toBe(false);
+      expect(casilla('e1aaaa-1').checked).toBe(true);
+    });
+
+    it('cambiar de sede y volver a la de antes no recupera el área que se había elegido', async () => {
+      await abrir();
+      await elegirDestino();
+      await elegirEnBuscador(fixture, 'sedeDestino', 'Sede norte');
+      await asentar(fixture);
+      await elegirEnBuscador(fixture, 'sedeDestino', 'Sede principal');
+      await asentar(fixture);
+
+      expect(raiz().querySelector<HTMLInputElement>('#areaDestino')!.value).toBe('');
+      expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('si el área elegida se cierra mientras tanto, deja de valer como destino', async () => {
+      await abrir();
+      await elegirDestino();
+      expect(pasarBoton().getAttribute('aria-disabled')).toBeNull();
+
+      void TestBed.inject(QueryClient).invalidateQueries();
+      await atenderRecargas(EQUIPOS, [
+        {
+          ...SEDES[0],
+          areas: SEDES[0].areas.map((a) => (a.id === 'a2' ? { ...a, abierta: false } : a)),
+        },
+        ...SEDES.slice(1),
+      ]);
+
+      expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+      await enviar();
+      http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
+    });
+
+    it('si el área de origen ya estaba cerrada, el resultado no la da por abierta', async () => {
+      await abrirCon({ ...AREA, estadoActivo: false }, SEDES);
+      await elegirDestino();
+      await enviar();
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .flush({ trasladados: ['e1aaaa-1', 'e2bbbb-2', 'e3cccc-3'], rechazados: [] });
+      await atenderRecargas([]);
+
+      expect(resultados[0].origenAbierta).toBe(false);
+    });
+  });
 });
 
 /** Lo que dicen la ficha de la sede y la del área al terminar (maqueta «Area-Pasar-Resultado»). */

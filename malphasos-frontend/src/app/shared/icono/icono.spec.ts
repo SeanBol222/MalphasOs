@@ -64,6 +64,18 @@ describe('El icono de un botón', () => {
     expect(() => fixture.detectChanges()).toThrowError(/No hay ningún icono «disquet»/);
   });
 
+  it('un nombre heredado de Object, como «toString» o «constructor», tampoco es un icono (QA)', () => {
+    for (const heredado of ['toString', 'constructor']) {
+      const { fixture } = montar();
+
+      fixture.componentInstance.nombre.set(heredado as NombreDeIcono);
+
+      expect(() => fixture.detectChanges(), heredado).toThrowError(
+        new RegExp(`No hay ningún icono «${heredado}»`),
+      );
+    }
+  });
+
   it('los de Importar datos dibujan lo que dicen: la lupa es un círculo con su mango', () => {
     const { fixture, svg } = montar();
 
