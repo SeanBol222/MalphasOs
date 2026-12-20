@@ -632,16 +632,45 @@
                           <td class="py-1 pr-1.25 @max-2xl:p-0">
                             @if (fila.escogeUnidad && unidades.isError()) {
                               <span class="text-neutral-700" data-sin-unidades>Sin unidades</span>
-                            } @else if (fila.escogeUnidad) {
+                            } @else if (
+                              !fila.escogeUnidad &&
+                              (unidades.isPending() ||
+                                unidades.isError() ||
+                                fila.opciones.length <= 1)
+                            ) {
+                              <!--
+                                Una unidad propuesta que no se convierte a ninguna otra es texto fijo; y
+                                mientras llegan las unidades, también, en vez de un desplegable vacío.
+                              -->
+                              @if (fila.simbolo) {
+                                <b class="inline-block min-w-[3rem]" data-unidad>{{
+                                  fila.simbolo
+                                }}</b>
+                              } @else {
+                                <!--
+                                  Mientras no se sabe el símbolo, ninguno: nunca el del certificado, que en
+                                  una fila convertida no es el de su número.
+                                -->
+                                <span
+                                  class="inline-block min-w-[3rem] text-neutral-700"
+                                  data-unidad-pendiente
+                                  ><span aria-hidden="true">…</span
+                                  ><span class="sr-only">{{
+                                    unidades.isPending()
+                                      ? 'Cargando la unidad'
+                                      : 'Unidad sin cargar'
+                                  }}</span></span
+                                >
+                              }
+                            } @else {
+                              <!--
+                                Cambiar la unidad propuesta por otra que se convierte a ella convierte la U
+                                (C7); una fila sin unidad propuesta escoge cualquiera.
+                              -->
                               <label
                                 class="sr-only"
                                 [for]="'certificado-unidad-' + fila.origen.clave"
-                                >Unidad de
-                                {{
-                                  fila.origen.leida?.unidadLeida
-                                    ? '«' + fila.origen.leida.unidadLeida + '»'
-                                    : 'la fila ' + (fila.indice + 1)
-                                }}</label
+                                >Unidad de la fila {{ fila.indice + 1 }}</label
                               >
                               <select
                                 class="campo min-h-tactil w-[10rem] max-w-full"
@@ -651,18 +680,17 @@
                                   formulario.controls.incertidumbres.at(fila.indice).controls
                                     .idUnidad
                                 "
+                                (change)="alCambiarUnidad(fila.indice, $any($event.target).value)"
                               >
-                                <option value="">Escoja la unidad…</option>
+                                @if (fila.escogeUnidad) {
+                                  <option value="">Escoja la unidad…</option>
+                                }
                                 @for (unidad of fila.opciones; track unidad.id) {
                                   <option [value]="unidad.id">
                                     {{ unidad.simbolo }} · {{ unidad.magnitud }}
                                   </option>
                                 }
                               </select>
-                            } @else {
-                              <b class="inline-block min-w-[3rem]" data-unidad>{{
-                                fila.simbolo
-                              }}</b>
                             }
                           </td>
                           <td
@@ -683,6 +711,12 @@
                                 formulario.controls.incertidumbres.at(fila.indice).controls
                                   .incertidumbre
                               "
+                              [attr.aria-describedby]="
+                                fila.convertidaDesde
+                                  ? 'certificado-convertida-' + fila.origen.clave
+                                  : null
+                              "
+                              (input)="alEscribirU(fila.indice)"
                             />
                           </td>
                           <td
@@ -763,6 +797,14 @@
                               <span class="text-neutral-700">Declarada hoy en el patrón.</span>
                             } @else {
                               <span class="text-neutral-700">Añadida a mano.</span>
+                            }
+                            @if (fila.convertidaDesde) {
+                              <span
+                                class="mt-0.25 block font-semibold"
+                                [id]="'certificado-convertida-' + fila.origen.clave"
+                                data-convertida
+                                >{{ fila.convertidaDesde }}</span
+                              >
                             }
                           </td>
                           <td class="py-1 text-right @max-2xl:ml-auto @max-2xl:p-0">

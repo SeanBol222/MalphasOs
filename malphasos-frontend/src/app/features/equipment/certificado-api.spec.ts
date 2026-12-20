@@ -310,9 +310,14 @@ describe('Puerta al API del certificado de un patrón', () => {
       expect(segundosDeEspera(conEspera('Sat, 19 Dec 2026 15:10:00 GMT'), ahora)).toBe(600);
     });
 
-    it('sin cabecera, o si no es un 429, no lo sabe', () => {
+    it('también en un 503: el PDF no se pudo revisar ahora (040)', () => {
+      expect(segundosDeEspera(conEspera('20', 503))).toBe(20);
+    });
+
+    it('sin cabecera, o si no es un 429 ni un 503, no lo sabe', () => {
       expect(segundosDeEspera(conEspera(null))).toBeNull();
-      expect(segundosDeEspera(conEspera('60', 503))).toBeNull();
+      expect(segundosDeEspera(conEspera('60', 500))).toBeNull();
+      expect(segundosDeEspera(conEspera('60', 502))).toBeNull();
     });
   });
 });

@@ -36,6 +36,7 @@ import {
 import { codigoDe, rechazadoPorElServidor, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { tamanoDeArchivo } from '../../../core/archivos';
+import { convertirDecimal, sonConvertibles } from '../conversion-de-unidades';
 import { Icono } from '../../../shared/icono/icono';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 import {
@@ -183,6 +184,19 @@ function problemaDeK(texto: string, nombre: string): string | null {
  */
 const DATOS_NO_ACEPTADOS: readonly string[] = ['ERR_INVALID_DATA_002', 'ERR_EQUIPMENT_007'];
 
+/** «en unos 20 segundos», «en unos 2 minutos», o «en un momento» si el servidor no lo dijo. */
+function cuandoReintentar(segundos: number | null): string {
+  if (segundos === null || segundos <= 0) {
+    return 'en un momento';
+  }
+  if (segundos < 60) {
+    return `en unos ${segundos} segundos`;
+  }
+  const minutos = Math.round(segundos / 60);
+
+  return minutos === 1 ? 'en un minuto' : `en unos ${minutos} minutos`;
+}
+
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** «a», «a y b», «a, b y c». */
@@ -284,6 +298,11 @@ export class VentanaLeerCertificado implements OnDestroy {
       return `${mensaje} Vuelva a intentarlo ${
         minutos === null ? 'más tarde' : `en ${minutos === 1 ? '1 minuto' : `${minutos} minutos`}`
       }: el archivo sigue aquí.`;
+    }
+    // La revisión del PDF no se pudo hacer ahora (cola llena, espera acabada): no es el archivo, que se
+    // queda para volver a intentarlo con el mismo, cuando diga Retry-After.
+    if (codigoDe(fallo) === 'ERR_EQUIPMENT_040') {
+      return `${mensaje} Vuelva a intentarlo ${cuandoReintentar(segundosDeEspera(fallo))}. El archivo sigue aquí.`;
     }
 
     return this.reintentable() ? `${mensaje} El archivo sigue aquí.` : mensaje;
@@ -411,17 +430,20 @@ export class VentanaLeerCertificado implements OnDestroy {
 
     return this.filas().map((origen, indice) => {
       const valor = valores[indice] ?? { idUnidad: '', incertidumbre: '', factorCobertura: '' };
-      const simbolo = valor.idUnidad
-        ? this.simboloDe(valor.idUnidad) || origen.leida?.unidadLeida || ''
-        : '';
+      // El símbolo de la unidad de la fila, solo si se conoce. Nunca la del certificado (unidadLeida): en
+      // una fila convertida, «mg» junto a 0,083 g haría leer un número mil veces equivocado.
+      const simbolo = valor.idUnidad ? this.simboloDe(valor.idUnidad) : '';
       const nombre = simbolo || `la fila ${indice + 1}`;
-      // Lo dudoso de una fila es su U: escoger la unidad no la revisa; editar la U o el k, o marcar que
-      // se comparó, sí.
+      // Lo dudoso de una fila es su U: escoger la unidad no la revisa, ni la U que cambia al convertirla
+      // (C8). La revisa cambiar de verdad a mano la U —contra lo que tenía antes de escribirla, la de
+      // partida o su conversión— o el k —contra el propuesto—, o marcar que se comparó. Volver a escribir
+      // lo mismo no es revisar.
       const editada =
-        (valor.incertidumbre ?? '').trim() !== origen.inicial.incertidumbre ||
+        !!this.origenesDeU().get(origen.clave)?.aMano ||
         (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura;
       const revise = !!origen.leida?.dudoso;
       const leida = origen.leida;
+      const propuesta = this.unidadDe(origen.inicial.idUnidad);
 
       return {
         origen,
@@ -435,11 +457,21 @@ export class VentanaLeerCertificado implements OnDestroy {
         indice,
         simbolo,
         nombre,
-        /** La unidad se escoge si no se leyó o si la fila se añadió a mano. */
+        /** Sin unidad propuesta: la fila no se leyó con una del catálogo o se añadió a mano. */
         escogeUnidad: !origen.inicial.idUnidad,
+        // Con una unidad propuesta, solo ella y las que se convierten a ella (la misma magnitud, las dos
+        // con factor): cambiar °C por °F dejaría 0,3 °C guardado como 0,3 °F, una U un 45 % más chica, y
+        // nada lo diría. Sin unidad propuesta, todas: no hay número que traicionar. Nunca la de otra fila.
         opciones: (this.unidades.data() ?? []).filter(
-          (unidad) => unidad.id === valor.idUnidad || !usadas.includes(unidad.id!),
+          (unidad) =>
+            unidad.id === valor.idUnidad ||
+            (!usadas.includes(unidad.id!) &&
+              (!origen.inicial.idUnidad ||
+                unidad.id === origen.inicial.idUnidad ||
+                sonConvertibles(propuesta, unidad))),
         ),
+        /** «Convertida desde 17 mg», si la U se convirtió al cambiar la unidad. */
+        convertidaDesde: this.convertidas().get(origen.clave) ?? '',
         revise,
         resuelta: !revise || editada || this.comparados().has(`fila-${origen.clave}`),
         sinUnidad: !valor.idUnidad,
@@ -469,6 +501,17 @@ export class VentanaLeerCertificado implements OnDestroy {
       if (!dato.resuelto) {
         faltan.push(`revisar ${dato.nombre}`);
       }
+    }
+    // Sin el símbolo de una unidad propuesta no se puede revisar su número: no se guarda hasta tenerlo.
+    const sinSimbolo = this.filasPintadas().find((fila) => !fila.escogeUnidad && !fila.simbolo);
+    if (sinSimbolo) {
+      faltan.push(
+        this.unidades.isPending()
+          ? 'esperar a que carguen las unidades de medida'
+          : this.unidades.isError()
+            ? 'volver a traer las unidades de medida, que no se pudieron cargar'
+            : `escribir de nuevo ${sinSimbolo.nombre}: su unidad no está en el catálogo`,
+      );
     }
     for (const fila of this.filasPintadas()) {
       if (fila.sinUnidad) {
@@ -787,6 +830,9 @@ export class VentanaLeerCertificado implements OnDestroy {
     this.filas.set(filas);
     this.iniciales.set(iniciales);
     this.comparados.set(new Set());
+    this.origenesDeU.set(new Map());
+    this.uPuesta.set(new Map());
+    this.convertidas.set(new Map());
     this.formulario.reset({ ...iniciales, serieConfirmada: false });
     this.formulario.controls.incertidumbres.setValue(filas.map((fila) => fila.inicial));
 
@@ -821,6 +867,103 @@ export class VentanaLeerCertificado implements OnDestroy {
     const inicial = { idUnidad: '', incertidumbre: '', factorCobertura: '2' };
     this.filas.update((filas) => [...filas, this.origen(null, false, inicial)]);
     this.formulario.controls.incertidumbres.push(this.fila(inicial));
+  }
+
+  /**
+   * La U de cada fila desde la que se convierte (C9): lo leído, o lo último escrito a mano, con su unidad.
+   * Se convierte siempre desde ahí y nunca en cadena, de modo que ir de mg a g, a kg y volver a mg devuelve
+   * el número de partida. Sin entrada, la fila parte de su valor inicial.
+   */
+  private readonly origenesDeU = signal<
+    ReadonlyMap<number, { texto: string; idUnidad: string; aMano: boolean }>
+  >(new Map());
+  /**
+   * La U que puso la pantalla en cada fila —la inicial o la de su última conversión—: escribir a mano solo
+   * revisa si deja otra distinta. Sin entrada, la inicial.
+   */
+  private readonly uPuesta = signal<ReadonlyMap<number, string>>(new Map());
+
+  /** La nota de cada fila convertida: «Convertida desde 17 mg». */
+  private readonly convertidas = signal<ReadonlyMap<number, string>>(new Map());
+
+  /**
+   * Cambiar la unidad de una fila (C7): si la de partida y la nueva son de la misma magnitud y las dos tienen
+   * factor, la U se convierte desde la de partida, y la fila lo dice; si no, la U no cambia.
+   */
+  protected alCambiarUnidad(indice: number, idDestino: string): void {
+    const fila = this.filas()[indice];
+    if (!fila) {
+      return;
+    }
+    const partida = this.origenesDeU().get(fila.clave) ?? {
+      texto: fila.inicial.incertidumbre,
+      idUnidad: fila.inicial.idUnidad,
+      aMano: false,
+    };
+    const u = this.formulario.controls.incertidumbres.at(indice).controls.incertidumbre;
+    const origen = this.unidadDe(partida.idUnidad);
+    const destino = this.unidadDe(idDestino);
+    let nota = '';
+
+    if (idDestino === partida.idUnidad) {
+      this.ponerU(fila.clave, u, partida.texto);
+    } else if (sonConvertibles(origen, destino)) {
+      const convertida = convertirDecimal(
+        partida.texto,
+        origen!.factorConversion!,
+        destino!.factorConversion!,
+      );
+      if (convertida) {
+        this.ponerU(fila.clave, u, convertida.texto);
+        nota = `Convertida desde ${partida.texto} ${origen!.simbolo}${
+          convertida.redondeada ? ', redondeada hacia arriba' : ''
+        }`;
+      }
+    } else {
+      // Entre unidades que no se convierten, la U vuelve a la de partida: no se queda una conversión
+      // anterior bajo una unidad a la que nunca se convirtió.
+      this.ponerU(fila.clave, u, partida.texto);
+    }
+    this.convertidas.update((antes) => {
+      const despues = new Map(antes);
+      if (nota) {
+        despues.set(fila.clave, nota);
+      } else {
+        despues.delete(fila.clave);
+      }
+
+      return despues;
+    });
+  }
+
+  /** Pone la U desde la pantalla, y la recuerda: es contra la que se mide si después se edita a mano. */
+  private ponerU(clave: number, control: FormControl<string>, texto: string): void {
+    control.setValue(texto);
+    this.uPuesta.update((antes) => new Map(antes).set(clave, texto));
+  }
+
+  /** Escribir la U a mano la hace la nueva de partida, en la unidad de ahora, y quita la nota. */
+  protected alEscribirU(indice: number): void {
+    const fila = this.filas()[indice];
+    const valores = this.formulario.controls.incertidumbres.at(indice)?.getRawValue();
+    if (!fila || !valores) {
+      return;
+    }
+    const texto = valores.incertidumbre.trim();
+    const puesta = this.uPuesta().get(fila.clave) ?? fila.inicial.incertidumbre;
+    this.origenesDeU.update((antes) =>
+      new Map(antes).set(fila.clave, {
+        texto,
+        idUnidad: valores.idUnidad,
+        aMano: texto !== puesta.trim(),
+      }),
+    );
+    this.convertidas.update((antes) => {
+      const despues = new Map(antes);
+      despues.delete(fila.clave);
+
+      return despues;
+    });
   }
 
   protected quitarFila(indice: number): void {
@@ -887,7 +1030,11 @@ export class VentanaLeerCertificado implements OnDestroy {
   // --- Ayudas ------------------------------------------------------------------------------------------
 
   protected simboloDe(idUnidad: string): string {
-    return this.unidades.data()?.find((unidad) => unidad.id === idUnidad)?.simbolo ?? '';
+    return this.unidadDe(idUnidad)?.simbolo ?? '';
+  }
+
+  private unidadDe(idUnidad: string) {
+    return idUnidad ? this.unidades.data()?.find((unidad) => unidad.id === idUnidad) : undefined;
   }
 
   /** «°C 0,3 · %HR 1,8 (k = 2)»; con k distintos, cada una con el suyo. */

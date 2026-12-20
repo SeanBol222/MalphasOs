@@ -218,6 +218,7 @@ export type CambioDeTipoDeEquipo = equipos['schemas']['EquipmentTypeUpdateReques
  * identificadores son correctos y lo que falla es la combinacion.
  */
 export type Magnitud = equipos['schemas']['MagnitudeResponse'];
+/** Desde `V78` (2026-12-19) cada unidad dice cuántas unidades base de su magnitud vale, o nulo si no se convierte. */
 export type UnidadDeMedida = equipos['schemas']['MeasurementUnitResponse'];
 
 /**

@@ -23,11 +23,12 @@ export function esCorte(fallo: unknown): boolean {
 }
 
 /**
- * Cuántos segundos pide esperar un 429 en su {@code Retry-After}, o nulo si no lo dice. Admite los dos
+ * Cuántos segundos pide esperar un 429 o un 503 en su {@code Retry-After}, o nulo si no lo dice. Admite los dos
  * formatos de la cabecera: segundos o una fecha HTTP.
  */
 export function segundosDeEspera(fallo: unknown, ahora: Date = new Date()): number | null {
-  if (!(fallo instanceof HttpErrorResponse) || fallo.status !== 429) {
+  // El tope de lecturas por hora (429) y una revisión que no se pudo hacer ahora (503 040) lo dicen.
+  if (!(fallo instanceof HttpErrorResponse) || ![429, 503].includes(fallo.status)) {
     return null;
   }
   const cabecera = fallo.headers?.get('Retry-After')?.trim();

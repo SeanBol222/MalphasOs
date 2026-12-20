@@ -1093,7 +1093,7 @@ export interface paths {
         put?: never;
         /**
          * Subir el PDF del certificado y, si se pide, leerlo
-         * @description Solo un PDF que se abra, sin cifrar, de 1 a 30 paginas y hasta 20 MB; el tipo se mira en los bytes. Que la IA no pueda no es un error: la lectura queda FALLIDA con su motivo y el archivo guardado. 409 si se pide leer y el servidor no tiene clave; 429 si ya se leyeron las de la ultima hora.
+         * @description Solo un PDF que se abra, sin cifrar, de 1 a 30 paginas y hasta 20 MB; el tipo se mira en los bytes. Que la IA no pueda no es un error: la lectura queda FALLIDA con su motivo y el archivo guardado. 409 si se pide leer y el servidor no tiene clave; 429 si ya se leyeron las de la ultima hora; 503 ERR_EQUIPMENT_040 si el PDF no se pudo revisar ahora, y no por el archivo: se vuelve a intentar con el mismo pasados los segundos de Retry-After.
          */
         post: operations["upload"];
         delete?: never;
@@ -2130,6 +2130,8 @@ export interface components {
             nombre?: string;
         };
         MeasurementUnitResponse: {
+            /** @description Cuantas unidades base de su magnitud vale una de esta (V78): 0.001 para mg en una masa medida en g. Nulo: no se convierte */
+            factorConversion?: number | null;
             /** Format: uuid */
             id?: string;
             /** @example grado Celsius */
@@ -7875,9 +7877,11 @@ export interface operations {
                     "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
-            /** @description Service Unavailable */
+            /** @description ERR_EQUIPMENT_040: el PDF no se pudo revisar ahora (la cola de revisiones llena, la espera acabada o el proceso que lo abre sin arrancar); nada se guardo ni se leyo */
             503: {
                 headers: {
+                    /** @description Segundos hasta volver a intentarlo */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
