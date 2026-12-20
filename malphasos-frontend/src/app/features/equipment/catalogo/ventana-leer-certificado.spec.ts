@@ -1709,6 +1709,122 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
     });
   });
 
+  describe('casos límite (QA, ronda completa 2)', () => {
+    /** Escoge el PDF, pide leerlo y el servidor responde {@code status} con su Retry-After. */
+    async function fallarAlLeer(status: number, code: string, retryAfter: string): Promise<void> {
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      http
+        .expectOne(URL_LEER)
+        .flush({ code }, { status, statusText: 'Ocupado', headers: { 'Retry-After': retryAfter } });
+      await asentar(fixture);
+    }
+    const falloDeSubida = () => texto(raiz().querySelector('[data-fallo-subida]'));
+
+    it('un k de exactamente 1 se guarda; uno de 0,99 no', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: { ...PROPUESTA, resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false } },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const k = raiz().querySelector('[data-fila="0"] [id^="certificado-k-"]')!.id;
+
+      await escribir(k, '1');
+      expect(estado()).toBe('Todo listo para guardar.');
+
+      await escribir(k, '0,99');
+      expect(estado()).toBe('Falta 1 cosa para guardar: el k de °C es desde 1.');
+    });
+
+    it.each([
+      ['0', 'en un momento'],
+      ['59', 'en unos 59 segundos'],
+      ['60', 'en un minuto'],
+      ['150', 'en unos 3 minutos'],
+      ['600', 'en unos 10 minutos'],
+    ])('503 040 con Retry-After %s dice «%s»', async (retryAfter, cuando) => {
+      await abrir();
+      await fallarAlLeer(503, 'ERR_EQUIPMENT_040', retryAfter);
+
+      expect(falloDeSubida()).toBe(
+        `El certificado no se pudo revisar ahora. Vuelva a intentarlo ${cuando}. El archivo sigue aquí.`,
+      );
+    });
+
+    it.each([
+      ['90', '2 minutos'],
+      ['30', '1 minuto'],
+      ['61', '2 minutos'],
+    ])(
+      '429 con Retry-After %s cuenta los minutos hacia arriba: «%s»',
+      async (retryAfter, cuando) => {
+        await abrir();
+        await fallarAlLeer(429, 'ERR_EQUIPMENT_035', retryAfter);
+
+        expect(falloDeSubida()).toBe(
+          `Ya se leyeron muchos certificados en la última hora. Vuelva a intentarlo en ${cuando}: el archivo sigue aquí.`,
+        );
+      },
+    );
+
+    it('un 429 sin Retry-After dice «más tarde», y no «en un momento» como el 040', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      http
+        .expectOne(URL_LEER)
+        .flush({ code: 'ERR_EQUIPMENT_035' }, { status: 429, statusText: 'Too Many Requests' });
+      await asentar(fixture);
+
+      expect(falloDeSubida()).toBe(
+        'Ya se leyeron muchos certificados en la última hora. Vuelva a intentarlo más tarde: el archivo sigue aquí.',
+      );
+    });
+
+    it('subido sin leer, nada de una propuesta se pinta aunque el servidor la mandara (R20)', async () => {
+      await abrir(false);
+      await escoger(pdf());
+      await pulsar('Subir el PDF');
+      await responderA(
+        fixture,
+        http,
+        URL_SUBIR,
+        lectura({
+          estado: 'SUBIDA',
+          propuesta: { ...PROPUESTA, serie: { valor: 'OTRA-9999', pagina: 1, coincide: false } },
+        }),
+        CREADO,
+      );
+      await responderALasUnidades(fixture, http);
+
+      expect(raiz().querySelector('[data-a-mano]')).not.toBeNull();
+      expect(campo('certificado').value).toBe('LE-2025-0398');
+      expect(raiz().querySelector('[data-ver-en-pdf]')).toBeNull();
+      expect(raiz().querySelector('[id$="-nota"]')).toBeNull();
+      expect(raiz().querySelector('[data-revise]')).toBeNull();
+      expect(raiz().querySelector('[data-serie]')).toBeNull();
+      expect(estado()).toBe('Todo listo para guardar.');
+    });
+
+    it('el vencimiento nunca se toma de la propuesta, aunque el servidor lo mandara', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            vencimientoCertificado: { valor: '2030-01-01', pagina: 1, dudoso: true },
+          } as PropuestaDeCertificado,
+        }),
+      );
+
+      expect(campo('vencimientoCertificado').value).toBe('');
+      expect(nota('vencimientoCertificado')).toBe('No viene en el certificado: escríbala.');
+      expect(raiz().querySelector('[data-dato="vencimientoCertificado"] [data-revise]')).toBeNull();
+    });
+  });
+
   describe('la ventana', () => {
     it('al abrirse, el foco va a la equis; Escape la cierra sin nada en curso', async () => {
       await abrir();
