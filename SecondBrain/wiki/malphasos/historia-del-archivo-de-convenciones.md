@@ -452,3 +452,28 @@ Lo que el archivo afirmaba y **dejó de afirmar por no ser cierto hoy**, al adel
 - «[la prueba de cobertura de OpenAPI] desde el 2026-09-28 la tienen los **seis**»: hoy hay más módulos
   (`company`, `dataload`) y no se comprobó; queda la regla de que cada grupo la lleva.
 - El encabezado «Estado (actualizado el 2026-10-17, versión 1.0.0)», que no era cierto desde hacía meses.
+
+### 2026-12-20 — tres correcciones a la versión adelgazada, y una relectura
+
+La revisión de la sesión principal encontró frases de la versión adelgazada que **afirmaban más que la copia
+literal**. Corregidas el mismo día:
+
+- **«Toda ventana modal atrapa el foco»** (lista del frontend): falso, y la deuda dice lo contrario —hay
+  ventanas que declaran `aria-modal` sin atrapar el foco ni volver inerte lo de debajo—. Ahora la viñeta
+  dice solo la regla que existe: el foco vuelve con varias alternativas (`FocoQueVuelve.devolver`), porque
+  quien abrió la ventana puede ya no existir, y Escape en el `buscador` compartido.
+- **«`linkedSignal` … sin pisar lo marcado a mano»**: esa coletilla es de los patrones de la orden, no de
+  `linkedSignal`. Ahora dice lo que decía la copia: una señal enlazada a la entrada que también recibe la
+  respuesta del guardado no espera ni adivina.
+- **Celda de `equipment`**: faltaba que la lectura con IA solo ocurre si el servidor tiene clave
+  (`ANTHROPIC_API_KEY`); sin ella no sale nada y los datos se escriben a mano; quien pone la clave asume el
+  costo (ver [[decisiones-tecnicas-malphasos]], D2 y D6). Añadido.
+
+Y en una relectura de la tabla de módulos y de la lista del frontend contra la copia, cinco frases más del
+mismo tipo:
+
+- `equipment`, «**Doce** agregados»: la copia da doce el 2026-12-10, y lotes posteriores no se recontaron; se quitó el número.
+- `bootstrap`, el `Clock` «sella cierres, firmas y aprobaciones»: la copia nombra tres cosas —el cierre de un reporte, la firma de quien recibe y la aprobación de la orden—; ahora dice esas.
+- `shared/domain`, «el **único** evento con consumidor es el cierre de un reporte»: la copia no dice que sea el único; ahora dice que el cierre de un reporte tiene consumidor.
+- `work-order`, «en una calibración admite los [patrones] de los parámetros que lleguen a alguno»: mezclaba dos reglas; ahora: admite también los de los parámetros de la plantilla, y el único que pone sola cuenta solo los que llegan a algún parámetro.
+- Frontend, «la hoja de vida y los informes los compone y convierte el servidor; la pantalla muestra el PDF. Una fecha de servicio no pasa por `Date`…»: la copia dice que la pantalla muestra el PDF de la hoja de vida, y da las dos fechas como trampas de la hoja impresa, no como regla general; ahora lo dice así. Y `app-buscador` «ofrece lo usado» pasa a «con nada escrito ofrece solo lo ya usado».
