@@ -498,6 +498,58 @@ describe('Importar datos', () => {
       expect(texto('[data-explicacion]')).toContain('1 registro nuevo.');
     });
 
+    describe('el verbo concuerda con la cuenta', () => {
+      const conNuevos = (nuevos: number): InformeDeCarga => ({
+        ...VALIDA,
+        resumen: [{ seccion: 'tiposEquipo', nuevos, existentes: 0 }],
+      });
+
+      const confirmar = async (informe: InformeDeCarga) => {
+        await elegir('1-catalogo.json');
+        await validar(informe);
+        boton('Aplicar')!.click();
+        await asentar(fixture);
+      };
+
+      const aplicar = async (informe: InformeDeCarga) => {
+        await confirmar(informe);
+        boton('Confirmar y aplicar')!.click();
+        await asentar(fixture);
+        http.expectOne({ method: 'POST', url: URL }).flush(informe);
+        await asentar(fixture);
+      };
+
+      it('al confirmar uno: «Entra 1 registro nuevo.»', async () => {
+        await confirmar(conNuevos(1));
+
+        expect(texto('[data-explicacion]')).toBe('Entra 1 registro nuevo.');
+      });
+
+      it('aplicado uno: «Entró 1 registro nuevo.»', async () => {
+        await aplicar(conNuevos(1));
+
+        expect(texto('[data-nota]')).toBe(
+          'Entró 1 registro nuevo. El resumen queda a la vista hasta salir de la página.',
+        );
+      });
+
+      for (const nuevos of [0, 2]) {
+        it(`${nuevos} siguen en plural, al confirmar y aplicados`, async () => {
+          await confirmar(conNuevos(nuevos));
+          expect(texto('[data-explicacion]')).toBe(`Entran ${nuevos} registros nuevos.`);
+
+          boton('Confirmar y aplicar')!.click();
+          await asentar(fixture);
+          http.expectOne({ method: 'POST', url: URL }).flush(conNuevos(nuevos));
+          await asentar(fixture);
+
+          expect(texto('[data-nota]')).toBe(
+            `Entraron ${nuevos} registros nuevos. El resumen queda a la vista hasta salir de la página.`,
+          );
+        });
+      }
+    });
+
     it('el foco pasa al botón nuevo cuando el pulsado desaparece, y nunca se queda en la página', async () => {
       const activo = () => document.activeElement as HTMLElement;
       await elegir('1-catalogo.json');

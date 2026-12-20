@@ -277,6 +277,18 @@ export class ImportarDatos {
     return `${numero(cuantos)} ${cuantos === 1 ? 'registro nuevo' : 'registros nuevos'}`;
   });
 
+  /**
+   * La frase entera, con el verbo concordando con la cuenta: «Entra 1 registro nuevo.» al confirmar,
+   * «Entraron 13.210 registros nuevos.» ya aplicada. El número gramatical lo decide aquí una sola
+   * fuente, no la plantilla.
+   */
+  protected readonly entranRegistrosNuevos = computed(() => {
+    const uno = (this.totales().nuevos ?? 0) === 1;
+    const verbo = this.aplicada() ? (uno ? 'Entró' : 'Entraron') : uno ? 'Entra' : 'Entran';
+
+    return `${verbo} ${this.registrosNuevos()}.`;
+  });
+
   constructor() {
     this.enfocarCuandoToque();
   }

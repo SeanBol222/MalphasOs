@@ -335,7 +335,7 @@
             Se puede aplicar.
           }
           @case ('confirmando') {
-            Entran {{ registrosNuevos() }}.
+            {{ entranRegistrosNuevos() }}
           }
           @case ('aplicando') {
             Puede tardar alrededor de un minuto.
@@ -502,7 +502,7 @@
           </span>
         }
         @case ('aplicada') {
-          Entraron {{ registrosNuevos() }}. El resumen queda a la vista hasta salir de la página.
+          {{ entranRegistrosNuevos() }} El resumen queda a la vista hasta salir de la página.
         }
         @default {
           Aplicar escribe todo lo nuevo en una sola operación; si MalphasOS rechaza algo, no escribe
