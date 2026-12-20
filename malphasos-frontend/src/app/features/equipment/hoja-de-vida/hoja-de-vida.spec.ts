@@ -628,6 +628,21 @@ describe('Hoja de vida', () => {
       );
     });
 
+    it('si el equipo responde sin cliente, también lo dice, y «Escoger contactos» no abre nada (QA)', async () => {
+      montar(['equipment.read', 'report.read', 'client.read', 'client.write']);
+      await abrir(CON_CONTACTOS);
+      http
+        .expectOne((peticion) => peticion.url === URL_RESUMEN)
+        .flush({ filas: [{ id: ID }], total: 1 });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-sin-cliente]')).not.toBeNull();
+      raiz().querySelector<HTMLButtonElement>('[data-escoger-contactos]')!.click();
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-contactos-en-documentos]')).toBeNull();
+      http.expectNone(URL_CLIENTE);
+    });
+
     it('con client.write, «Escoger contactos», plano, abre la ventana del cliente del equipo y devuelve el foco', async () => {
       montar(['equipment.read', 'report.read', 'client.read', 'client.write']);
       await abrir(CON_CONTACTOS);
