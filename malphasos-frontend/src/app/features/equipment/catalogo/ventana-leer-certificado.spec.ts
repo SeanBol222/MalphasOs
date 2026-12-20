@@ -2017,6 +2017,32 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       );
     });
 
+    it('el foco queda atrapado en la ventana: las dos anclas de la trampa la rodean', async () => {
+      await abrir();
+
+      const anclas = raiz().querySelectorAll('.cdk-focus-trap-anchor');
+      expect(anclas).toHaveLength(2);
+      expect(anclas[0].nextElementSibling).toBe(dialogo());
+      expect(anclas[1].previousElementSibling).toBe(dialogo());
+    });
+
+    it('el selector de archivos solo ofrece PDF', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('#certificado-archivo')!.getAttribute('accept')).toBe(
+        'application/pdf,.pdf',
+      );
+    });
+
+    it('mientras lee dice cuánto suele tardar', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      expect(texto(dialogo())).toContain('Suele tardar menos de un minuto.');
+      await responderA(fixture, http, URL_LEER, lectura(), CREADO);
+      await responderALasUnidades(fixture, http);
+    });
+
     it('el vencimiento nunca se toma de la propuesta, aunque el servidor lo mandara', async () => {
       await abrir();
       await leer(
