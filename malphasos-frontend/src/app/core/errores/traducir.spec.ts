@@ -92,6 +92,13 @@ describe('Leer un fallo del API (2026-12-18)', () => {
     expect(codigoDe(new Error('otra cosa'))).toBe('');
   });
 
+  it('solo un fallo de HTTP es una decisión del servidor, aunque otro objeto traiga un status (QA)', () => {
+    expect(rechazadoPorElServidor({ status: 409 })).toBe(false);
+    expect(rechazadoPorElServidor(Object.assign(new Error('otra cosa'), { status: 400 }))).toBe(
+      false,
+    );
+  });
+
   it('solo 400, 404, 409 y 422 son una decisión del servidor', () => {
     for (const status of [400, 404, 409, 422]) {
       expect(rechazadoPorElServidor(fallo('X', [], status)), String(status)).toBe(true);
