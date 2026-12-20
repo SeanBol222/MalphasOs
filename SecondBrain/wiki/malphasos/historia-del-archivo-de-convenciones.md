@@ -500,8 +500,9 @@ datos» (`0ec83707`). Se reemplazaron en su sitio tres afirmaciones; no hubo otr
   después» de la cifra anterior ya está dentro del 4031.
 - **«Versiones»**: decía «Para la 2.0 faltan la ronda completa de mutaciones y la decisión de versión del
   usuario». Ahora dice que las dos rondas completas están hechas (2026-12-17 y 2026-12-20, 3054 mutaciones,
-  solo pruebas, sin defecto de producción) y que faltan la decisión de versión del usuario y tres
-  comprobaciones suyas en un navegador. **Por qué**: la regla de QA del 2026-12-16 exige la ronda antes de
+  ningún defecto que cambie un dato; el único hallazgo de la segunda fue un texto, ya corregido; las ramas de
+  QA son solo pruebas) y que faltan la decisión de versión del usuario y tres comprobaciones suyas en un
+  navegador. **Por qué**: la regla de QA del 2026-12-16 exige la ronda antes de
   cada versión, y la segunda se hizo el 2026-12-20 a petición del usuario; lo que no se puede probar con
   jsdom quedó para su mirada.
 - **«Antes de decidir…», filas de deuda**: decía «**171** filas de deuda propia, **109 abiertas**» y ahora
