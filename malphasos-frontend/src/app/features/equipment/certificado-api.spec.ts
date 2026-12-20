@@ -293,6 +293,57 @@ describe('Puerta al API del certificado de un patrón', () => {
     expect((consulta.error() as HttpErrorResponse).error).toEqual({ code: 'ERR_EQUIPMENT_039' });
   });
 
+  describe('casos límite (QA, ronda completa 2)', () => {
+    it('solo un AbortError es un corte: otra DOMException es un fallo que hay que decir', () => {
+      expect(esCorte(new DOMException('cortada', 'AbortError'))).toBe(true);
+      expect(esCorte(new DOMException('sin permiso', 'NotAllowedError'))).toBe(false);
+      expect(esCorte(new Error('AbortError'))).toBe(false);
+    });
+
+    it('con la señal ya cortada no sube nada y la promesa dice que fue un corte', async () => {
+      const subir = TestBed.runInInjectionContext(() => api.subir());
+      const corte = new AbortController();
+      corte.abort();
+
+      const fallo = await subir
+        .mutateAsync({ idPatron: 'p1', archivo: ARCHIVO, leer: true, senal: corte.signal })
+        .catch((error: unknown) => error);
+
+      expect(esCorte(fallo)).toBe(true);
+      http.expectNone(`${URL}/p1/certificate-readings?leer=true`);
+    });
+
+    it('el PDF no se pide sin huella, aunque haya patrón', async () => {
+      const huella = signal('');
+      TestBed.runInInjectionContext(() => api.pdf(signal('p1'), huella));
+      await asentar();
+
+      http.expectNone((p) => p.url.startsWith(`${URL}/p1/certificates/`));
+      huella.set('e'.repeat(64));
+      await asentar();
+      http.expectOne(`${URL}/p1/certificates/${'e'.repeat(64)}`).flush(new Blob(['%PDF-1.7']));
+      await asentar();
+    });
+
+    it('el PDF no se queda en la caché aunque la aplicación guarde las consultas cinco minutos', async () => {
+      // La batería pone gcTime: 0 a todo; aquí el de la aplicación, para ver el que pone la consulta.
+      cache.setDefaultOptions({
+        ...cache.getDefaultOptions(),
+        queries: { ...cache.getDefaultOptions().queries, gcTime: 5 * 60_000 },
+      });
+      const huella = 'f'.repeat(64);
+      TestBed.runInInjectionContext(() => api.pdf(signal('p1'), signal(huella)));
+      await asentar();
+      http.expectOne(`${URL}/p1/certificates/${huella}`).flush(new Blob(['%PDF-1.7']));
+      await asentar();
+
+      expect(
+        cache.getQueryCache().find({ queryKey: [...CertificadoApi.CLAVE, 'p1', 'pdf', huella] })
+          ?.options.gcTime,
+      ).toBe(0);
+    });
+  });
+
   describe('cuánto esperar tras un 429', () => {
     const conEspera = (valor: string | null, status = 429) =>
       new HttpErrorResponse({
@@ -312,6 +363,12 @@ describe('Puerta al API del certificado de un patrón', () => {
 
     it('también en un 503: el PDF no se pudo revisar ahora (040)', () => {
       expect(segundosDeEspera(conEspera('20', 503))).toBe(20);
+    });
+
+    it('una fecha HTTP que ya pasó es esperar cero, no un número negativo', () => {
+      const ahora = new Date('2026-12-19T15:00:00Z');
+
+      expect(segundosDeEspera(conEspera('Sat, 19 Dec 2026 14:50:00 GMT'), ahora)).toBe(0);
     });
 
     it('sin cabecera, o si no es un 429 ni un 503, no lo sabe', () => {
