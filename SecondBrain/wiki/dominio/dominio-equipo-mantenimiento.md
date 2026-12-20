@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -530,9 +530,20 @@ el editor decía «Informe por comparación, con el patrón y el equipo en cada 
 - **Valores nuevos del dominio**: `CertificateFile` (el PDF con su huella, páginas y tamaño), `PreviousCertificate`, `CertificateReading` (el registro de cada subida, con los estados `SUBIDA`, `PROPUESTA`, `FALLIDA` y `CONFIRMADA` y la regla «se confirma una vez»), `CertificateProposal` y `CertificateProposalRule`, la regla pura que arma la propuesta desde lo que la IA extrajo. El servicio es `StandardCertificateService` (subir y leer, confirmar, servir el PDF) y la pieza de la IA vive detrás de `CertificateReaderPort`.
 - **Completar o renovar lo decide el número**: igual al vigente (sin espacios en los extremos), completa —cambia los demás datos, pone el PDF y declara las incertidumbres, sin crear anterior—; distinto, renueva —el que sale pasa a «Certificados anteriores» con su PDF y las incertidumbres de antes se borran—. Así una misma ventana adjunta el PDF a un patrón que ya existía y renueva uno vencido. Un patrón retirado no recibe archivos ni confirmaciones (409 `ERR_EQUIPMENT_030`).
 - **La serie del certificado se compara con la del patrón** (sin espacios, guiones ni mayúsculas): si no coincide hay que confirmarlo expresamente (`serieConfirmada`), 409 `ERR_EQUIPMENT_038` si no. Una lectura sin serie leída (`SUBIDA` o `FALLIDA`) no la exige.
-- **La U de cada unidad es la mayor de los puntos leídos** y la propone el servidor, no la IA; un punto relativo («% de la lectura») no cuenta como número. Con k distintos o unidad fuera del catálogo la fila sale dudosa. **El sistema sigue sin convertir unidades**: una U declarada en mg no llega a un parámetro en g, y por eso existe el lote 2 (`V78`, **no mergeado**).
+- **La U de cada unidad es la mayor de los puntos leídos** y la propone el servidor, no la IA; un punto relativo («% de la lectura») no cuenta como número. Con k distintos o unidad fuera del catálogo la fila sale dudosa. **El sistema no convertía unidades hasta el 2026-12-20**: una U declarada en mg no llegaba a un parámetro en g, y por eso se hizo el lote 2 (`V78`), **mergeado el 2026-12-20** (ver abajo). (Decía «sigue sin convertir» y «`V78`, no mergeado» hasta ese día.)
 - **Las dos listas nuevas del API** (`certificadoPdf` y `certificadosAnteriores`, en `ReferenceStandardResponse`) solo viajan a quien tiene `equipment-certificate.read`; el listado trae los anteriores y los archivos por lote, no una consulta por patrón. `PATCH /reference-standards/{id}`, si cambia el número, archiva el que sale y deja el patrón sin huella.
 - **Lo que la IA no sabe**: el vencimiento nunca se propone y los certificados de los patrones del propio laboratorio, que cada certificado lista, no son los del certificado.
+
+### La unidad de medida lleva su factor de conversión (2026-12-20, `V78`)
+
+**Decidido por el usuario el 2026-12-19; en `main` por `ae976339` y `76f617cc`.** El porqué y las reglas están en [[decisiones-tecnicas-malphasos]] (E1 a E4); la columna, en [[esquema-bd-malphasos]]. Aquí, lo que cambia en el módulo:
+
+- **`MeasurementUnit` gana el factor** (`d_factor_conversion`, anulable): cuántas unidades base de su magnitud vale una. **Nulo significa que no se convierte.** `MeasurementUnitResponse` y `GET /magnitudes/{id}/units` ganan `factorConversion`; es la única respuesta que lista unidades, y el «unidades con magnitud» de la pantalla se arma con ella.
+- **`UnitConverter`** (`domain/magnitude`), puro: dos unidades son convertibles si son de la misma magnitud y las dos tienen factor; la cuenta es `BigDecimal` exacta (`U × factor_origen ÷ factor_destino`). Lo que no termina (kPa a mmHg) se calcula con 34 cifras redondeando hacia arriba.
+- **`ReferenceStandardUsagePort.unitsInUse(idPatron)`**, un puerto de salida nuevo con su adaptador: las unidades de las verificaciones vigentes y de los parámetros de calibración vigentes que admiten ese patrón. Es lo que decide **en qué unidad se propone la U**; `CertificateProposalRule` lo recibe ya resuelto, y la regla sigue siendo pura.
+- **La conversión es solo de la propuesta**: se hace al proponer una U desde un certificado y al cambiar la unidad en la ventana de revisión. **`incertidumbreEn(idUnidad)` no convierte**, y `report` y `work-order` no cambiaron: una U guardada es la que una persona vio y confirmó, en la unidad en que se guardó.
+- **Sin factor, a propósito**: temperatura, frecuencia, concentración y las magnitudes de una sola unidad (15 de las 46 unidades de la base de desarrollo). **Dos huecos de dominio que esto destapó y no cierra**: una balanza que se usa como patrón en verificaciones de volumen declara su U en una unidad de masa que nunca les llega (son magnitudes distintas), y en un simulador multifunción «la mayor U de cada unidad» toma la mayor de tablas que no tienen que ver entre sí.
+- **El PDF subido se revisa en una JVM aparte** (D15): `CertificatePdfPort` (`countPages` y `withoutRestrictions`) no cambió de firma pero declara ahora `CertificateInspectionUnavailableException`, y `IsolatedCertificateInspector` sustituye a `PdfBoxCertificateInspector`; un PDF que no se puede revisar ahora (cola llena, espera agotada, hijo que no arranca) responde 503 `ERR_EQUIPMENT_040` y no 400 `ERR_EQUIPMENT_031`, que queda para lo que es del archivo.
 
 ## Reutilizable en MalphasOS
 

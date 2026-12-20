@@ -3,7 +3,7 @@ name: dockerfile-y-contenedores
 description: Cómo se contenedorizan el backend y, desde el 2026-10-04, el frontend — build en dos etapas, usuario sin privilegios, healthcheck real vía Actuator y nginx sin proxy — y, desde el 2026-10-17, Gotenberg, que convierte el informe en PDF
 tags: [infraestructura, docker, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/Dockerfile (original), malphasos/Dockerfile y malphasos-frontend/Dockerfile (MalphasOS)
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Dockerfile y contenedores
@@ -115,7 +115,18 @@ El servicio de la aplicación, **en los dos compose**, recibe `ANTHROPIC_API_KEY
 
 - **`ANTHROPIC_LOG` no se pasa a ningún contenedor y no debe pasarse**: con `debug` el SDK registraría el PDF en base64.
 - **La llamada saliente no tiene restricción de red**: el contenedor de la aplicación puede llamar a cualquier sitio, y la lista de permitidos de Gotenberg (arriba) no la cubre. Fila de deuda.
-- **Recomendación al usuario, sin aplicar**: que la JVM salga ante una falta de memoria (`-XX:+ExitOnOutOfMemoryError`) y el contenedor se reinicie, en vez de quedar vivo con el montón dañado. Es una decisión de despliegue; la imagen no lo lleva. La lectura abre por primera vez PDF de terceros, con un tope de inflado medido antes de abrirlos y un solo análisis a la vez.
+- **Recomendación al usuario, sin aplicar**: que la JVM salga ante una falta de memoria (`-XX:+ExitOnOutOfMemoryError`) y el contenedor se reinicie, en vez de quedar vivo con el montón dañado. Es una decisión de despliegue; la imagen no lo lleva. La lectura abre por primera vez PDF de terceros, con un tope de inflado medido antes de abrirlos y un solo análisis a la vez. **Corregido el 2026-12-20**: el tope de inflado se retiró y los PDF se abren ahora en una JVM aparte (ver abajo); la recomendación **sigue en pie, con menos peso**, porque la aplicación ya no abre ese PDF dentro de su proceso, aunque una falta de memoria por otra causa seguiría dejando el contenedor vivo.
+
+## Cada PDF de certificado subido arranca una segunda JVM (2026-12-20, `ae976339`)
+
+**Al subir un certificado —con clave o sin ella— el backend arranca un segundo proceso `java` dentro de su mismo contenedor**, le pasa el PDF, cuenta sus páginas y lo cierra. El porqué (y la historia de tres intentos de medirlo antes de abrirlo), en [[decisiones-tecnicas-malphasos]]; aquí, lo que importa al desplegar, y que **`DESPLIEGUE.md` recoge**:
+
+- **Costo**: alrededor de **un tercio de segundo** y hasta unos **300 MB de memoria pasajeros** por subida (256 MB de montón más lo de la JVM; un PDF de tres páginas usa unos 120 MB). El servidor tiene que tener esa memoria libre **además** de la del backend. Se abre uno a la vez, con cuatro esperando como mucho; con más, la subida responde 503 y pide volver a intentar.
+- **Dos ajustes nuevos, en `application.yaml`**: `APP_CERTIFICATE_READING_INSPECTION_HEAP_MB` (256, al menos 64) y `APP_CERTIFICATE_READING_INSPECTION_TIMEOUT_SECONDS` (20). **Los compose no los pasan**: valen lo de siempre salvo que se añadan al `environment` del backend. (Las tres variables de la sección anterior sí se pasan.)
+- **Cómo arranca**: desde el jar de Spring Boot, con `PropertiesLauncher`, en un **directorio de trabajo privado y vacío** (el lanzador lee `loader.properties` del directorio de trabajo). **Hay que arrancar la aplicación como `java -jar app.jar`**: otra forma de ejecutarla da, al arrancar, «no se reconoce cómo se ejecuta la aplicación», y toda subida responde 503 (`NO_ARRANCA`). **Nunca se abre el PDF dentro del proceso de la aplicación como alternativa**: sin un `java` utilizable la subida falla cerrada.
+- **Qué mirar si falla**: toda subida con 503 `ERR_EQUIPMENT_040`, también con un PDF bueno, es que el contenedor no pudo crear el proceso (casi siempre falta de memoria); la línea de ERROR del backend dice `Un PDF de certificado no se revisó: NO_ARRANCA`. Un PDF concreto rechazado con 400 `ERR_EQUIPMENT_031` y `SIN_MEMORIA` o `TIEMPO` en el registro es que el proceso aparte se quedó sin memoria o sin tiempo con ese archivo.
+- **Protege la memoria, no es una caja de arena**: el proceso aparte corre como el mismo usuario, con la misma red y los mismos archivos. **Recomendaciones al usuario, sin aplicar** (ni el `Dockerfile` ni los compose se tocaron), en orden de valor: `app.jar` de root (copiado sin `--chown`); `no-new-privileges` y `cap_drop: ALL`; raíz de solo lectura con `tmpfs` en `/tmp`; `mem_limit` con unos 300 MB de holgura y `pids_limit`; y, como única separación de verdad, abrir los PDF en un contenedor lateral sin red ni secretos. Filas de [[deuda-tecnica-y-riesgos]].
+- **Probado con la imagen real** (QA, en un contenedor propio y con red y base propias, todo borrado al terminar): arranca bien, una bomba de 1 GB responde 400 en un segundo y el backend sigue contestando. **Sin comprobar por nadie: la imagen bajo un límite de memoria del contenedor.**
 
 ## Reutilizable en MalphasOS
 

@@ -4,7 +4,7 @@ description: El manual de marca traducido a decisiones de interfaz: tokens, cont
 tags: [frontend, diseno, marca, accesibilidad, "describe:malphasos"]
 source: Documentation/FrontendDesign/BrandManual/ y DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Sistema de diseño de MalphasOS
@@ -242,6 +242,10 @@ Maqueta aprobada por el usuario («sí me gusta como se ve, construye»), con ho
 - **Pie negro con icono en cada botón y sin chulo**, como las demás ventanas; el foco vuelve al botón que abrió. En teléfono «Datos | PDF» alterna las dos mitades.
 - **Diferencias con la maqueta que se aceptaron sin arreglar** (las vio QA): la U sale «0,3» donde el certificado dice «0,30» (el contrato la lleva como número); los botones apagados no llevan relleno gris; el foco dibuja su marco en el aviso de la serie y en «Se guardó…»; la línea de estado y los avisos van en una banda sobre el pie; la leyenda dice «Los campos marcados con * son obligatorios.»; en teléfono la ventana no ocupa toda la pantalla. **La ventana del patrón conserva «Renovar el certificado», el aviso de vencimiento y la rejilla de dos columnas de hoy**: la maqueta dibuja cuatro y sin ese botón.
 - **A 200 % de zoom en una pantalla de doble densidad la página del PDF se ve algo blanda** (el visor limita a 3 píxeles por punto) y a 390 px hay 2 px de desplazamiento lateral dentro del visor: anotado, sin arreglar.
+
+### Lo que cambió el 2026-12-20, con la conversión de unidades (`76f617cc`)
+
+Sin maqueta nueva: una nota de texto y un número que cambia dentro de la ventana aprobada. **Cada fila de incertidumbre tiene su desplegable de unidad** (la maqueta la dibujaba como texto fijo); con una unidad propuesta ofrece solo esa y las convertibles a ella, y si no hay otra es texto fijo. Bajo la fila queda la nota «Convertida desde …» (con coma y sin ceros finales) o, si no coinciden la unidad escogida por la IA y la escrita en el certificado, la advertencia de que la fila es dudosa. Mientras no se sabe la unidad, la fila dice «…» y «Guardar» queda apagado. **El aviso de «no se pudo revisar ahora»** (503) dice «Vuelva a intentarlo en unos N segundos. El archivo sigue aquí.», con «Reintentar»; visto por QA a 1440 y a 390 px sin desplazamiento lateral. Reglas de código en [[arquitectura-frontend-malphasos]].
 
 ## Las dos extensiones propias
 

@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Hoja de ruta del producto
@@ -946,18 +946,19 @@ Entraron **dos merges**: `9bf63ed7` (`fix/accuracy-table-screen-reader`, cinco c
 
 **Con esto la ronda única está completa**: las cuatro olas están en `main`. Lo que sigue es otro lote: la lectura con IA del certificado de calibración de un patrón, decidida por el usuario el 2026-12-19 para la versión 2.0. **Corregido el 2026-12-19: ya está en `main`** (`V77`; ver la sección siguiente). (Decía «no mergeado», con `V77` «propuesta, sin construir en `main`», hasta ese día.)
 
-## Leer el certificado de un patrón con IA: hecho; lo que falta para la versión 2.0 (2026-12-19, `V77`)
+## Leer el certificado de un patrón con IA: hecho; lo que falta para la versión 2.0 (2026-12-19 y 2026-12-20, `V77` y `V78`)
 
-**Hecho y en `main`** (mergeado por `6f9284fd`, `2af62d0e`, `a0fce141` y `aea7117c`, con el visto bueno del usuario): en Catálogo › Patrones se sube el PDF del certificado de un patrón, se guarda con él, y si el servidor tiene clave la IA propone los datos y una persona los confirma; con los certificados anteriores conservados con su PDF, dos autoridades nuevas, el tope por hora y un visor propio para esos PDF. **`V77` está aplicada a la base de desarrollo** y es la última migración. Las decisiones, la arquitectura y lo que cambiaron las revisiones, en [[decisiones-tecnicas-malphasos]]; el esquema, en [[esquema-bd-malphasos]]; los permisos, en [[modelo-de-permisos]].
+**Hecho y en `main`** (mergeado por `6f9284fd`, `2af62d0e`, `a0fce141` y `aea7117c`, con el visto bueno del usuario): en Catálogo › Patrones se sube el PDF del certificado de un patrón, se guarda con él, y si el servidor tiene clave la IA propone los datos y una persona los confirma; con los certificados anteriores conservados con su PDF, dos autoridades nuevas, el tope por hora y un visor propio para esos PDF. **`V77` está aplicada a la base de desarrollo**; **desde el 2026-12-20 la última migración es `V78`** (ver abajo). (Decía «`V77` … es la última migración» hasta ese día.) Las decisiones, la arquitectura y lo que cambiaron las revisiones, en [[decisiones-tecnicas-malphasos]]; el esquema, en [[esquema-bd-malphasos]]; los permisos, en [[modelo-de-permisos]].
 
 **Ningún requisito de la ERS pide esto**: ni RF ni RNF hablan de leer un certificado, y el marcador de requisitos no se mueve —igual que con la calibración, el formato del reporte y los rediseños—. El usuario lo decidió como lo que hace de la próxima versión la 2.0.
 
 **Lo que falta, y a quién le toca**:
 
-- **La conversión de la U entre unidades** (mg a g, por ejemplo; `V78`): decidida por el usuario el mismo día, **en construcción en dos ramas apiladas** (servidor y pantallas), sin unir; tiene su propio QA, que la dejó «no lista» por un defecto que impide unir (mientras cargan las unidades una fila convertida muestra la unidad del certificado junto al número convertido). **No es parte de lo que está en `main`.** Hasta que entre, una U que el certificado da en mg no llega a un parámetro en g.
-- **La prueba real, con tres modelos**: leer los diez certificados reales con `claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5` y dejar por defecto el más barato que acierte igual. **Espera la clave del usuario**; los certificados reales están en `raw/` y no salen de ahí.
+- **La conversión de la U entre unidades** (mg a g, por ejemplo; `V78`): **hecha y en `main` desde el 2026-12-20** (mergeada por `ae976339` y `76f617cc`, con el visto bueno del usuario: «si, únela cuando QA dé verde»), **junto con la revisión de los PDF subidos en un proceso aparte** y el aviso 503 de «ocupado». `V78` está aplicada a la base de desarrollo (Flyway en 78). **Una U que el certificado da en mg llega ahora a un parámetro en g**, salvo en las magnitudes sin factor a propósito (temperatura, frecuencia, concentración). Lo que queda abierto de este lote, en [[deuda-tecnica-y-riesgos]]: el proceso aparte no es un límite de privilegios, un turno de inspección puede ocuparse 20 s, la masa usada en kg redondea la U al miligramo, y dos huecos de dominio (una balanza como patrón de volumen; el simulador multifunción). (Decía «en construcción en dos ramas apiladas, sin unir» y «no es parte de lo que está en `main`» hasta el 2026-12-20.)
+- **La prueba real, con tres modelos**: leer los diez certificados reales con `claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5` y dejar por defecto el más barato que acierte igual. **El usuario ya aprobó la prueba y creó su clave (2026-12-20, en su `.env` local, nunca en el repositorio); la hoja de respuestas está preparada y la revisa él. Las lecturas no se han corrido: no hay ningún resultado.** Los certificados reales están en `raw/` y no salen de ahí; **los diez ya los acepta la subida** (QA, por índice).
+- **La ronda completa de mutaciones** que pide la regla del usuario antes de cada versión, con todo lo construido desde la 1.6.0 (la primera, la del 2026-12-17, llegó hasta lo de ese día).
 - **Registrar a mano el patrón nuevo** (el termohigrómetro cuya serie no es la de ningún patrón) y leerle el certificado.
-- **Hardening anotado** en [[deuda-tecnica-y-riesgos]]: el tope de inflado de PDF que no ve tres formas de escribir el flujo (en la rama del lote 2), una prueba para el respaldo ante falta de memoria, y la decisión de despliegue de que la JVM salga ante una falta de memoria.
+- **Hardening anotado** en [[deuda-tecnica-y-riesgos]]: **cerrado el 2026-12-20** el tope de inflado de PDF y el respaldo ante falta de memoria (la inspección corre en un proceso aparte); queda la recomendación de despliegue de que la JVM salga ante una falta de memoria y las del proceso aparte (usuario `root` para `app.jar`, `cap_drop`, raíz de solo lectura, contenedor lateral sin red).
 - **Decide el usuario**: la versión, la etiqueta, la subida y el despliegue. **Nada de esto se ha hecho; la última etiquetada sigue siendo la 1.6.0.** Al desplegar, en un realm ya importado los ingenieros no ven el PDF hasta que alguien les ponga el rol en Keycloak (`DESPLIEGUE.md`).
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
