@@ -641,6 +641,16 @@ describe('Hoja de vida', () => {
       await asentar(fixture);
       expect(raiz().querySelector('[data-contactos-en-documentos]')).toBeNull();
       http.expectNone(URL_CLIENTE);
+
+      // Y el clic apagado no queda pendiente: al saberse el cliente, la ventana no se abre sola.
+      raiz().querySelector<HTMLButtonElement>('[data-reintentar-cliente]')!.click();
+      await asentar(fixture);
+      http
+        .expectOne((peticion) => peticion.url === URL_RESUMEN)
+        .flush({ filas: [{ id: ID, idCliente: ID_CLIENTE }], total: 1 });
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-contactos-en-documentos]')).toBeNull();
+      http.expectNone(URL_CLIENTE);
     });
 
     it('con client.write, «Escoger contactos», plano, abre la ventana del cliente del equipo y devuelve el foco', async () => {
