@@ -131,6 +131,9 @@ public class GotenbergPdfConverter {
         // quitarlo no cambia nada, pero así no depende de un valor por defecto ajeno.
         partes.add("preferCssPageSize", "true");
         partes.add("printBackground", "true");
+        // Las propiedades del PDF —autor, creador y productor— que la página declara en su <head> (2026-12-20): ver
+        // PdfMetadata. Solo las de la página; el pie no lleva. Sin ellas, el PDF sale como lo deja Chromium.
+        PdfMetadata.fromHtml(html).ifPresent(metadatos -> partes.add("metadata", metadatos.toJson()));
 
         return partes;
     }
