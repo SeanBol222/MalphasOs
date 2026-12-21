@@ -18,6 +18,9 @@ spring:
 # esta excepcion.
 
 app:
+  # Este archivo sustituye entero al de produccion y no se filtra: sin la clave, PoweredByMark no arranca el
+  # contexto. Una version inventada, para que ninguna prueba dependa de la de pom.xml.
+  version: 9.8.7
   security:
     # Apagada por defecto para que cada prueba se centre en su capa y no en construir tokens. La
     # proteccion de los endpoints se verifica aparte, en SecurityIntegrationTest.
