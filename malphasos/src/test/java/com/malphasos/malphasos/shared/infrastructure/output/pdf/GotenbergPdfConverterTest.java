@@ -265,6 +265,61 @@ class GotenbergPdfConverterTest {
         assertThat(atendidas).hasValue(3);
     }
 
+    /** Un PDF de tantas páginas con una línea de texto cada una: reescribirlo con PDFBox tarda lo suyo. */
+    private static byte[] deTantasPaginas(int paginas) {
+        try (PDDocument documento = new PDDocument()) {
+            org.apache.pdfbox.pdmodel.font.PDType1Font letra = new org.apache.pdfbox.pdmodel.font.PDType1Font(
+                    org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA);
+            for (int i = 0; i < paginas; i++) {
+                org.apache.pdfbox.pdmodel.PDPage hoja = new org.apache.pdfbox.pdmodel.PDPage();
+                documento.addPage(hoja);
+                try (org.apache.pdfbox.pdmodel.PDPageContentStream contenido =
+                        new org.apache.pdfbox.pdmodel.PDPageContentStream(documento, hoja)) {
+                    contenido.beginText();
+                    contenido.setFont(letra, 12);
+                    contenido.newLineAtOffset(72, 700);
+                    contenido.showText("Hoja " + i);
+                    contenido.endText();
+                }
+            }
+            java.io.ByteArrayOutputStream salida = new java.io.ByteArrayOutputStream();
+            documento.save(salida, org.apache.pdfbox.pdfwriter.compress.CompressParameters.NO_COMPRESSION);
+            return salida.toByteArray();
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
+
+    @Test
+    @DisplayName("C1 · sella fuera del turno: mientras una reescribe su PDF, otra ya convierte con el único turno")
+    void sellaFueraDelTurno() throws Exception {
+        tarda = 0;
+        respuesta = deTantasPaginas(3000);
+        GotenbergPdfConverter conversor = new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30));
+        ExecutorService hilo = Executors.newSingleThreadExecutor();
+        try {
+            // La primera trae metas: tras la llamada, reescribe un PDF de tres mil páginas.
+            Future<Long> primera = hilo.submit(() -> {
+                conversor.convert(conMetas("Empresa de Ejemplo"));
+                return System.nanoTime();
+            });
+            while (atendidas.get() < 1) {
+                Thread.sleep(1);
+            }
+            // La segunda, sin metas, no reescribe nada: solo necesita el turno, que la primera devolvió al recibir
+            // su PDF. Si el sello fuera dentro del turno, esperaría a que la primera terminara de reescribir.
+            conversor.convert("<p>hola</p>");
+            long segundaTermina = System.nanoTime();
+            long primeraTermina = primera.get(60, TimeUnit.SECONDS);
+
+            assertThat(atendidas).hasValue(2);
+            assertThat(segundaTermina).as("la segunda acaba antes que la primera, que aún sellaba")
+                    .isLessThan(primeraTermina);
+        } finally {
+            hilo.shutdownNow();
+        }
+    }
+
     @Nested
     @Testcontainers
     @DisplayName("R13 · con Gotenberg de verdad, el PDF dice sus propiedades (2026-12-20)")
