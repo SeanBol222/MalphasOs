@@ -26,6 +26,11 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.junit.jupiter.api.BeforeAll;
@@ -43,8 +48,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  * R13; segunda vuelta, 2026-12-20). Las pruebas del conversor lo miran sobre una página de prueba; aquí va cada
  * documento por su propio adaptador: los dos informes bajan las firmas al pie con varias conversiones, la hoja de vida
  * lleva su pie aparte, y el resumen y el cronograma son apaisados. En todos, el archivo se reescribe entero: un solo
- * {@code startxref} y un solo {@code %%EOF}, sin {@code HeadlessChrome}, {@code Skia}, {@code Mozilla/5.0} ni
- * {@code ExifTool}, y con Autor, Creador, Productor y el Título de la página.
+ * {@code startxref} y un solo {@code %%EOF}, sin {@code HeadlessChrome}, {@code Skia}, {@code Mozilla/5.0},
+ * {@code ExifTool}, {@code X11} ni {@code Linux}, ni en los bytes ni dentro de ningún flujo descomprimido; el
+ * diccionario de propiedades no lleva más que Título, Autor, Creador, Productor y fechas; y dice Autor, Creador,
+ * Productor y el Título de la página.
  */
 @Testcontainers
 class GotenbergDocumentPropertiesTest {
@@ -102,9 +109,10 @@ class GotenbergDocumentPropertiesTest {
 
     /** Lo que exigen R12 y R13 a un documento ya convertido. */
     private static void sellado(byte[] pdf, String autor, String titulo) {
-        for (String rastro : List.of("HeadlessChrome", "Skia", "Mozilla/5.0", "ExifTool")) {
+        for (String rastro : RASTROS) {
             assertThat(veces(pdf, rastro)).as(rastro).isZero();
         }
+        assertThat(dentroDeLosFlujos(pdf)).as("dentro de los flujos, ya descomprimidos").isEmpty();
         assertThat(veces(pdf, "startxref")).as("startxref").isEqualTo(1);
         assertThat(veces(pdf, "%%EOF")).as("%%EOF").isEqualTo(1);
         PDDocumentInformation info = propiedades(pdf);
@@ -113,12 +121,56 @@ class GotenbergDocumentPropertiesTest {
         assertThat(info.getProducer()).isEqualTo("MalphasOS (Chromium)");
         assertThat(info.getTitle()).isEqualTo(titulo);
         assertThat(info.getCreationDate()).isNotNull();
+        assertThat(info.getCOSObject().keySet()).extracting(COSName::getName)
+                .isSubsetOf("Title", "Author", "Creator", "Producer", "CreationDate", "ModDate");
+    }
+
+    /** Lo que delataría al navegador o al sistema del servidor. */
+    private static final List<String> RASTROS =
+            List.of("HeadlessChrome", "Skia", "Mozilla/5.0", "ExifTool", "X11", "Linux");
+
+    /**
+     * Los rastros que aparecen dentro de algún flujo del PDF una vez descomprimido: el contenido de las páginas, las
+     * fuentes, un paquete XMP. Los bytes del archivo no los ven, porque los flujos van comprimidos.
+     */
+    private static List<String> dentroDeLosFlujos(byte[] pdf) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            List<String> hallados = new java.util.ArrayList<>();
+            COSDocument cos = documento.getDocument();
+            for (COSObjectKey llave : cos.getXrefTable().keySet()) {
+                COSBase objeto = cos.getObjectFromPool(llave).getObject();
+                if (objeto instanceof COSStream flujo) {
+                    byte[] contenido;
+                    try (java.io.InputStream entrada = flujo.createInputStream()) {
+                        contenido = entrada.readAllBytes();
+                    }
+                    for (String rastro : RASTROS) {
+                        if (veces(contenido, rastro) > 0) {
+                            hallados.add(rastro + " en el objeto " + llave);
+                        }
+                    }
+                }
+            }
+            return hallados;
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
     }
 
     private static GotenbergReportPdfAdapter informes() {
         return new GotenbergReportPdfAdapter(new PrintableReportRenderer(
                 new ReportHtmlRenderer(motor(), "http://localhost:5173", MARCA),
                 new CalibrationHtmlRenderer(motor(), "http://localhost:5173", MARCA)), conversor);
+    }
+
+    @Test
+    @DisplayName("una página mínima con sus dos metas, la que usa el conversor en sus pruebas")
+    void paginaMinima() {
+        byte[] pdf = conversor.convert("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\" />"
+                + "<title>Prueba</title><meta name=\"author\" content=\"Empresa de Ejemplo\" />"
+                + "<meta name=\"generator\" content=\"MalphasOS 9.8.7\" /></head><body><p>hola</p></body></html>");
+
+        sellado(pdf, "Empresa de Ejemplo", "Prueba");
     }
 
     @Test
