@@ -8,7 +8,9 @@ import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaD
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.LetrasDelPdf;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -55,7 +57,8 @@ class GotenbergLifeSheetPdfAdapterTest {
 
     @BeforeAll
     static void conectar() {
-        adaptador = new GotenbergLifeSheetPdfAdapter(new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"),
+        adaptador = new GotenbergLifeSheetPdfAdapter(
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)));
     }
 
@@ -113,6 +116,26 @@ class GotenbergLifeSheetPdfAdapterTest {
         }
     }
 
+    @Test
+    @DisplayName("R6 · con un historial largo, la marca «Powered by MalphasOS» sale una vez en cada página, entre el código y el número")
+    void laMarcaEnCadaPagina() {
+        byte[] pdf = adaptador.render(new UnaHojaDeVida().conPasos(9).conServicios(40).impresa());
+        int paginas = LetrasDelPdf.paginas(pdf);
+        assertThat(paginas).isGreaterThan(3);
+
+        for (int pagina = 1; pagina <= paginas; pagina++) {
+            assertThat(LetrasDelPdf.veces(pdf, pagina, "Powered by MalphasOS 9.8.7")).as("la página %d", pagina)
+                    .isEqualTo(1);
+            LetrasDelPdf.Caja codigo = LetrasDelPdf.caja(pdf, pagina, "FT-HV-01 · Actualizada el").orElseThrow();
+            LetrasDelPdf.Caja marca = LetrasDelPdf.caja(pdf, pagina, "Powered by MalphasOS 9.8.7").orElseThrow();
+            LetrasDelPdf.Caja numero =
+                    LetrasDelPdf.caja(pdf, pagina, "Página " + pagina + " de " + paginas).orElseThrow();
+            assertThat(codigo.hasta()).isLessThan(marca.desde());
+            assertThat(marca.hasta()).isLessThan(numero.desde());
+            assertThat(marca.lineas()).isEqualTo(1);
+        }
+    }
+
     private static String textoDe(byte[] pdf, int pagina) {
         try (org.apache.pdfbox.pdmodel.PDDocument documento = org.apache.pdfbox.Loader.loadPDF(pdf)) {
             org.apache.pdfbox.text.PDFTextStripper texto = new org.apache.pdfbox.text.PDFTextStripper();
@@ -158,7 +181,7 @@ class GotenbergLifeSheetPdfAdapterTest {
         // contar el hueco de la página de antes lo estropearía.
         java.util.concurrent.atomic.AtomicInteger conversiones = new java.util.concurrent.atomic.AtomicInteger();
         GotenbergLifeSheetPdfAdapter contado = new GotenbergLifeSheetPdfAdapter(
-                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"),
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)) {
                     @Override
                     public byte[] convert(String html, String pie, double margenInferior) {
@@ -180,7 +203,8 @@ class GotenbergLifeSheetPdfAdapterTest {
     @DisplayName("si el conversor no responde, lo dice con la excepción de la hoja de vida")
     void sinConversor() {
         GotenbergLifeSheetPdfAdapter caido = new GotenbergLifeSheetPdfAdapter(
-                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"), new GotenbergPdfConverter("http://localhost:1"));
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")),
+                new GotenbergPdfConverter("http://localhost:1"));
 
         assertThatThrownBy(() -> caido.render(new UnaHojaDeVida().impresa()))
                 .isInstanceOf(LifeSheetPdfUnavailableException.class);
@@ -191,7 +215,8 @@ class GotenbergLifeSheetPdfAdapterTest {
     void mandaElPie() {
         // Sin el pie, el PDF saldría igual de bien y sin número de página: el conteo de páginas no lo ve.
         GotenbergPdfConverter conversor = Mockito.mock(GotenbergPdfConverter.class);
-        LifeSheetHtmlRenderer renderer = new LifeSheetHtmlRenderer(motor(), "http://localhost:5173");
+        LifeSheetHtmlRenderer renderer = new LifeSheetHtmlRenderer(motor(), "http://localhost:5173",
+                new PoweredByMark("9.8.7"));
         new GotenbergLifeSheetPdfAdapter(renderer, conversor).render(new UnaHojaDeVida().impresa());
 
         ArgumentCaptor<String> pie = ArgumentCaptor.forClass(String.class);

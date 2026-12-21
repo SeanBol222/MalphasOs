@@ -3,6 +3,7 @@ package com.malphasos.malphasos.equipment.infrastructure.output.pdf;
 import com.malphasos.malphasos.equipment.application.model.lifeSheet.LifeSheetPrint;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfFonts;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.QrSvg;
 import java.util.Locale;
 import java.util.OptionalDouble;
@@ -99,9 +100,12 @@ public class LifeSheetHtmlRenderer {
 
     private final ITemplateEngine plantillas;
     private final String frontend;
+    private final PoweredByMark marca;
 
-    public LifeSheetHtmlRenderer(ITemplateEngine plantillas, @Value("${app.frontend-url}") String frontend) {
+    public LifeSheetHtmlRenderer(ITemplateEngine plantillas, @Value("${app.frontend-url}") String frontend,
+            PoweredByMark marca) {
         this.plantillas = plantillas;
+        this.marca = marca;
         this.frontend = frontend.endsWith("/") ? frontend.substring(0, frontend.length() - 1) : frontend;
     }
 
@@ -132,9 +136,11 @@ public class LifeSheetHtmlRenderer {
         return plantillas.process("hoja-de-vida-pie", contexto(hoja));
     }
 
-    private static Context contexto(LifeSheetPrint hoja) {
+    /** Lo que comparten la hoja y su pie: la marca va en el pie, que Gotenberg repite en cada página. */
+    private Context contexto(LifeSheetPrint hoja) {
         Context contexto = new Context(Locale.forLanguageTag("es-CO"));
         contexto.setVariable("hoja", hoja);
+        contexto.setVariable("marca", marca);
         contexto.setVariable("fuenteLatina", PdfFonts.LATINA);
 
         return contexto;

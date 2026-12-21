@@ -4,6 +4,9 @@
   página, y es el único sitio donde Chromium dice qué página es y cuántas hay: las clases pageNumber y
   totalPages. Antes decía «Página 2» aunque el historial ocupara tres.
 
+  A la derecha, junto al número, la marca «Powered by MalphasOS» con la versión (2026-12-20): un SVG que
+  compone PoweredByMark, de 16 px de alto, que cabe en el margen de 0,5 in sin cambiarlo.
+
   Es un documento aparte, sin las reglas de la hoja: lleva sus propios estilos y su fuente.
 -->
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
@@ -26,6 +29,7 @@
       .pie {
         display: flex;
         justify-content: space-between;
+        align-items: center;
         gap: 16px;
         width: 100%;
         margin: 0 48px;
@@ -37,12 +41,26 @@
         color: #605d5d;
         -webkit-print-color-adjust: exact;
       }
+
+      .pie__derecha {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .pie__derecha img {
+        display: block;
+        height: 16px;
+      }
     </style>
   </head>
   <body>
     <div class="pie">
       <span th:text="${hoja.codigoYFecha}">Código · Actualizada el</span>
-      <span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span>
+      <span class="pie__derecha">
+        <img th:src="${marca.dataUri}" alt="" height="16" />
+        <span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span>
+      </span>
     </div>
   </body>
 </html>
