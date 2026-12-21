@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaDeVida;
 import com.malphasos.malphasos.equipment.domain.intervention.InterventionResult;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.time.LocalDate;
 import java.util.List;
@@ -319,5 +320,27 @@ class LifeSheetHtmlRendererTest {
         assertThat(linea.selectFirst(".hv-responsable")).isNotNull();
         assertThat(linea.selectFirst(".hv-responsable").text()).contains("Ada Lovelace");
         assertThat(linea.selectFirst(".hv-descripcion").text()).isEqualTo("Limpieza y verificación eléctrica");
+    }
+
+    @Test
+    @DisplayName("R10 · la hoja lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = RENDERER.render(new UnaHojaDeVida().impresa());
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(PdfMetadata.fromHtml(html))
+                .contains(new PdfMetadata("Servicios Biomédicos de Ejemplo S.A.S.", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa, el creador sin autor; y el pie no lleva metadatos")
+    void lasPropiedadesSinEmpresaYElPie() {
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(new UnaHojaDeVida().sinEmpresa().impresa())))
+                .contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
+        assertThat(PdfMetadata.fromHtml(RENDERER.renderPie(new UnaHojaDeVida().impresa()))).isEmpty();
     }
 }

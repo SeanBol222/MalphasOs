@@ -11,6 +11,9 @@
   <head>
     <meta charset="utf-8" />
     <title th:text="'Resumen de la orden N.º ' + ${hoja.numero}">Resumen de la orden</title>
+    <!-- Las propiedades del PDF (2026-12-20): el convertidor las lee de aquí y se las pasa a Gotenberg. -->
+    <meta name="author" th:content="${hoja.empresa}" />
+    <meta name="generator" th:content="${marca.creador}" />
     <style th:inline="css">
       /* La fuente de la marca va dentro: Gotenberg no sale a internet a buscarla. */
       @font-face {

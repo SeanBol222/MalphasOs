@@ -7,6 +7,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.sheet.W
 import com.malphasos.malphasos.report.application.sheet.UnaOrdenAtendida;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.time.LocalDate;
 import java.util.List;
@@ -161,5 +162,24 @@ class WorkOrderSummaryHtmlRendererTest {
     void laMarcaSinEmpresa() {
         assertThat(CajasDelMargen.caja(html(null), "bottom-right"))
                 .containsEntry("content", "url('" + MARCA.dataUri() + "')");
+    }
+
+    @Test
+    @DisplayName("R10 · lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = html("Empresa de Prueba");
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(PdfMetadata.fromHtml(html)).contains(new PdfMetadata("Empresa de Prueba", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa, el creador sin autor")
+    void lasPropiedadesSinEmpresa() {
+        assertThat(PdfMetadata.fromHtml(html(null))).contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
     }
 }

@@ -9,6 +9,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.sheet.R
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.math.BigDecimal;
 import java.util.List;
@@ -338,5 +339,33 @@ class CalibrationHtmlRendererTest {
                     .containsEntry("content", "url('" + MARCA.dataUri() + "')");
         }
         assertThat(CajasDelMargen.caja(RENDERER.render(sinEmpresa), "bottom-left")).containsEntry("content", "''");
+    }
+
+    @Test
+    @DisplayName("R10 · lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = RENDERER.render(hoja(UnaCalibracion.balanza()));
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(PdfMetadata.fromHtml(html))
+                .contains(new PdfMetadata("Servicios de Ejemplo S.A.S.", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa, el creador sin autor")
+    void lasPropiedadesSinEmpresa() {
+        CalibrationSheet base = hoja(UnaCalibracion.balanza());
+        CalibrationSheet sinEmpresa = new CalibrationSheet(base.borrador(), base.numero(), base.numeroOrden(),
+                null, null, base.lineaDelEquipo(), base.idReporte(), base.estado(), base.cliente(),
+                base.equipo(), base.ingreso(), base.metodo(), base.condiciones(), base.trazabilidad(),
+                base.notasTrazabilidad(), base.parametros(), base.resumen(), base.incertidumbre(), base.conformidad(),
+                base.relato(), base.observaciones(), base.aclaracion(), base.reproduccion(), base.firmas(), "",
+                base.hojaDeVida());
+
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(sinEmpresa))).contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
     }
 }

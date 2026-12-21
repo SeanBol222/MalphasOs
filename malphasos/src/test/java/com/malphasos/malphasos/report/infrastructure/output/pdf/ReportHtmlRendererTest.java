@@ -15,6 +15,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.math.BigDecimal;
 import java.util.List;
@@ -681,5 +682,38 @@ class ReportHtmlRendererTest {
             assertThat(CajasDelMargen.caja(otra.render(ReportSheetComposer.compose(new UnInforme().vista())),
                     "bottom-center")).containsEntry("content", "url('" + new PoweredByMark("12.10.3").dataUri() + "')");
         }
+    }
+
+    @Test
+    @DisplayName("R10 · lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = RENDERER.render(ReportSheetComposer.compose(new UnInforme().vista()));
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(cabeza.selectFirst("head > meta[name=author]").attr("content"))
+                .isEqualTo("Servicios de Ejemplo S.A.S.");
+        assertThat(PdfMetadata.fromHtml(html))
+                .contains(new PdfMetadata("Servicios de Ejemplo S.A.S.", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa configurada, el creador sin autor; y un nombre con comillas y & llega entero")
+    void lasPropiedadesSinEmpresaYConComillas() {
+        UnInforme sinEmpresa = new UnInforme();
+        sinEmpresa.empresa = null;
+        UnInforme conComillas = new UnInforme();
+        ReportDocument.Empresa e = conComillas.empresa;
+        conComillas.empresa = new ReportDocument.Empresa("Pérez & \"Hijos\" <S.A.S.>", e.nit(), e.direccion(),
+                e.ciudad(), e.movil(), e.garantia(), e.aclaracion(), e.codigoInforme(), e.huellaDelLogo(),
+                e.aclaracionCalibracion());
+
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(ReportSheetComposer.compose(sinEmpresa.vista()))))
+                .contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(ReportSheetComposer.compose(conComillas.vista()))))
+                .contains(new PdfMetadata("Pérez & \"Hijos\" <S.A.S.>", "MalphasOS 9.8.7"));
     }
 }

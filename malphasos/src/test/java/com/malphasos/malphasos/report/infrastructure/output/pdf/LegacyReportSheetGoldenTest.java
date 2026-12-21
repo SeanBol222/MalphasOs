@@ -33,7 +33,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  *
  * <p>El 2026-12-20 el archivo cambió solo en el {@code @page} de la cabeza: el pie de cada página ganó la marca
  * «Powered by MalphasOS», con la versión de las pruebas, 9.8.7, y sus tres cajas de ancho fijo. El cuerpo, que es
- * lo que esta prueba cuida, es byte a byte el de antes.
+ * lo que esta prueba cuida, es byte a byte el de antes. Ese mismo día la cabeza ganó, tras el título, las dos
+ * {@code <meta>} de las propiedades del PDF, el autor y el creador.
  */
 class LegacyReportSheetGoldenTest {
 
