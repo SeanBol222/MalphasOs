@@ -9,6 +9,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.util.List;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -27,7 +28,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 class CalibrationHtmlRendererEdgesTest {
 
     private static final CalibrationHtmlRenderer RENDERER =
-            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/");
+            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/", new PoweredByMark("9.8.7"));
 
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();

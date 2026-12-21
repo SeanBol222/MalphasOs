@@ -8,6 +8,7 @@ import com.malphasos.malphasos.report.application.model.CalibrationSheet.Prueba;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +35,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 class CalibrationHtmlRendererLongNumbersTest {
 
     private static final CalibrationHtmlRenderer RENDERER =
-            new CalibrationHtmlRenderer(motor(), "http://localhost:5173");
+            new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7"));
 
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();

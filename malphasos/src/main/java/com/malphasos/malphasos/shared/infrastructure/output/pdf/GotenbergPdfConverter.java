@@ -79,7 +79,7 @@ public class GotenbergPdfConverter {
      * @throws PdfConverterUnavailableException si el conversor no responde o falla
      */
     public byte[] convert(String html) {
-        return enviar(partes(html));
+        return sellado(html, enviar(partes(html)));
     }
 
     /**
@@ -96,7 +96,7 @@ public class GotenbergPdfConverter {
         partes.add("files", archivo("footer.html", pie));
         partes.add("marginBottom", String.format(Locale.ROOT, "%.2f", margenInferior));
 
-        return enviar(partes);
+        return sellado(html, enviar(partes));
     }
 
     /**
@@ -133,6 +133,15 @@ public class GotenbergPdfConverter {
         partes.add("printBackground", "true");
 
         return partes;
+    }
+
+    /**
+     * El PDF con las propiedades —autor, creador y productor— que la página declara en su {@code <head>} (2026-12-20):
+     * ver {@link PdfMetadata}. Solo las de la página; el pie no lleva. Sin ellas, el PDF sale como lo deja Chromium.
+     * Va fuera del turno de Gotenberg, que es solo la llamada: reescribirlo no ocupa el conversor.
+     */
+    private static byte[] sellado(String html, byte[] pdf) {
+        return PdfMetadata.fromHtml(html).map(metadatos -> metadatos.escribirEn(pdf)).orElse(pdf);
     }
 
     private static ByteArrayResource archivo(String nombre, String contenido) {

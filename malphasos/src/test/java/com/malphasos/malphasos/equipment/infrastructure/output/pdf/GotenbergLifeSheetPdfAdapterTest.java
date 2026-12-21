@@ -8,8 +8,12 @@ import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaD
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.LetrasDelPdf;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.RayasDelPdf;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,6 +45,9 @@ class GotenbergLifeSheetPdfAdapterTest {
 
     private static GotenbergLifeSheetPdfAdapter adaptador;
 
+    /** R15 · la línea de arriba del pie, en px desde arriba de la página: donde estaba en main (2026-12-20). */
+    private static final double LINEA_DEL_PIE = 1011.0;
+
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
         plantillas.setPrefix("templates/");
@@ -55,7 +62,8 @@ class GotenbergLifeSheetPdfAdapterTest {
 
     @BeforeAll
     static void conectar() {
-        adaptador = new GotenbergLifeSheetPdfAdapter(new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"),
+        adaptador = new GotenbergLifeSheetPdfAdapter(
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)));
     }
 
@@ -113,6 +121,52 @@ class GotenbergLifeSheetPdfAdapterTest {
         }
     }
 
+    @Test
+    @DisplayName("R6 · con un historial largo, la marca «Powered by MalphasOS» sale una vez en cada página, entre el código y el número")
+    void laMarcaEnCadaPagina() {
+        byte[] pdf = adaptador.render(new UnaHojaDeVida().conPasos(9).conServicios(40).impresa());
+        int paginas = LetrasDelPdf.paginas(pdf);
+        assertThat(paginas).isGreaterThan(3);
+
+        for (int pagina = 1; pagina <= paginas; pagina++) {
+            assertThat(LetrasDelPdf.veces(pdf, pagina, "Powered by MalphasOS 9.8.7")).as("la página %d", pagina)
+                    .isEqualTo(1);
+            LetrasDelPdf.Caja codigo = LetrasDelPdf.caja(pdf, pagina, "FT-HV-01 · Actualizada el").orElseThrow();
+            LetrasDelPdf.Caja marca = LetrasDelPdf.caja(pdf, pagina, "Powered by MalphasOS 9.8.7").orElseThrow();
+            LetrasDelPdf.Caja numero =
+                    LetrasDelPdf.caja(pdf, pagina, "Página " + pagina + " de " + paginas).orElseThrow();
+            assertThat(codigo.hasta()).isLessThan(marca.desde());
+            assertThat(marca.hasta()).isLessThan(numero.desde());
+            assertThat(marca.lineas()).isEqualTo(1);
+            // R14 · las tres en la misma línea de base: 1032,00 (medido el 2026-12-20, segunda vuelta). Con la
+            // marca de 16 px, «Powered by» quedaba 0,5 px por debajo de «Página».
+            assertThat(marca.base()).as("la página %d, la línea de base de la marca", pagina)
+                    .isCloseTo(numero.base(), org.assertj.core.api.Assertions.within(0.25));
+            assertThat(codigo.base()).as("la página %d, la línea de base del código", pagina)
+                    .isCloseTo(numero.base(), org.assertj.core.api.Assertions.within(0.25));
+        }
+    }
+
+    @Test
+    @DisplayName("R15 · la marca de 20 px no mueve la línea de arriba del pie: sigue a 1011 px en cada página")
+    void laLineaDelPieNoSeMueve() {
+        for (UnaHojaDeVida hoja : List.of(new UnaHojaDeVida(), new UnaHojaDeVida().conPasos(9).conServicios(40))) {
+            byte[] pdf = adaptador.render(hoja.impresa());
+            int paginas = LetrasDelPdf.paginas(pdf);
+
+            for (int pagina = 1; pagina <= paginas; pagina++) {
+                // La raya de 48 a 768 px más baja de la página es el borde de arriba del pie: las del cuerpo
+                // quedan por encima del margen, que empieza en 1008. Medida en main con la marca de 16 px:
+                // 1011,0. Sin el margen de -2 px de la imagen, la fila crece y la línea sube a 1007.
+                double linea = RayasDelPdf.de(pdf, pagina, 700).stream()
+                        .filter(raya -> raya.desde() < 49 && raya.hasta() > 767)
+                        .mapToDouble(RayasDelPdf.Raya::arriba).max().orElseThrow();
+                assertThat(linea).as("la página %d de %d, la línea de arriba del pie", pagina, paginas)
+                        .isCloseTo(LINEA_DEL_PIE, org.assertj.core.api.Assertions.within(0.25));
+            }
+        }
+    }
+
     private static String textoDe(byte[] pdf, int pagina) {
         try (org.apache.pdfbox.pdmodel.PDDocument documento = org.apache.pdfbox.Loader.loadPDF(pdf)) {
             org.apache.pdfbox.text.PDFTextStripper texto = new org.apache.pdfbox.text.PDFTextStripper();
@@ -158,7 +212,7 @@ class GotenbergLifeSheetPdfAdapterTest {
         // contar el hueco de la página de antes lo estropearía.
         java.util.concurrent.atomic.AtomicInteger conversiones = new java.util.concurrent.atomic.AtomicInteger();
         GotenbergLifeSheetPdfAdapter contado = new GotenbergLifeSheetPdfAdapter(
-                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"),
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)) {
                     @Override
                     public byte[] convert(String html, String pie, double margenInferior) {
@@ -180,7 +234,8 @@ class GotenbergLifeSheetPdfAdapterTest {
     @DisplayName("si el conversor no responde, lo dice con la excepción de la hoja de vida")
     void sinConversor() {
         GotenbergLifeSheetPdfAdapter caido = new GotenbergLifeSheetPdfAdapter(
-                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"), new GotenbergPdfConverter("http://localhost:1"));
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")),
+                new GotenbergPdfConverter("http://localhost:1"));
 
         assertThatThrownBy(() -> caido.render(new UnaHojaDeVida().impresa()))
                 .isInstanceOf(LifeSheetPdfUnavailableException.class);
@@ -191,7 +246,8 @@ class GotenbergLifeSheetPdfAdapterTest {
     void mandaElPie() {
         // Sin el pie, el PDF saldría igual de bien y sin número de página: el conteo de páginas no lo ve.
         GotenbergPdfConverter conversor = Mockito.mock(GotenbergPdfConverter.class);
-        LifeSheetHtmlRenderer renderer = new LifeSheetHtmlRenderer(motor(), "http://localhost:5173");
+        LifeSheetHtmlRenderer renderer = new LifeSheetHtmlRenderer(motor(), "http://localhost:5173",
+                new PoweredByMark("9.8.7"));
         new GotenbergLifeSheetPdfAdapter(renderer, conversor).render(new UnaHojaDeVida().impresa());
 
         ArgumentCaptor<String> pie = ArgumentCaptor.forClass(String.class);

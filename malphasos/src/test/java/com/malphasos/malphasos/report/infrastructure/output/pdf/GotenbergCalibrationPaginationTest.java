@@ -9,6 +9,7 @@ import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -60,8 +61,9 @@ class GotenbergCalibrationPaginationTest {
     @BeforeAll
     static void conectar() {
         adaptador = new GotenbergReportPdfAdapter(
-                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173"),
-                        new CalibrationHtmlRenderer(motor(), "http://localhost:5173")),
+                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173",
+                        new PoweredByMark("9.8.7")),
+                        new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7"))),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)));
     }
 

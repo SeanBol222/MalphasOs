@@ -9,6 +9,8 @@ import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.LetrasDelPdf;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.pdfbox.Loader;
@@ -54,8 +56,9 @@ class GotenbergCalibrationPdfAdapterTest {
     @BeforeAll
     static void conectar() {
         adaptador = new GotenbergReportPdfAdapter(
-                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173"),
-                        new CalibrationHtmlRenderer(motor(), "http://localhost:5173")),
+                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173",
+                        new PoweredByMark("9.8.7")),
+                        new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7"))),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)));
     }
 
@@ -180,5 +183,33 @@ class GotenbergCalibrationPdfAdapterTest {
         List<String> paginas = paginas(pdf(UnaCalibracion.termohigrometro().borrador()));
 
         assertThat(paginas).isNotEmpty().allSatisfy(pagina -> assertThat(pagina).contains("BORRADOR"));
+    }
+
+    @Test
+    @DisplayName("R6 · la marca «Powered by MalphasOS» sale una vez en cada hoja, junto al número y sin tocar la dirección")
+    void laMarcaEnCadaHoja() {
+        for (UnaCalibracion calibracion : List.of(UnaCalibracion.balanza(), UnaCalibracion.termohigrometro().borrador())) {
+            byte[] pdf = pdf(calibracion);
+            int hojas = LetrasDelPdf.paginas(pdf);
+            assertThat(hojas).isGreaterThanOrEqualTo(3);
+
+            for (int pagina = 1; pagina <= hojas; pagina++) {
+                assertThat(LetrasDelPdf.veces(pdf, pagina, "Powered by MalphasOS 9.8.7")).as("la hoja %d", pagina)
+                        .isEqualTo(1);
+                LetrasDelPdf.Caja marca = LetrasDelPdf.caja(pdf, pagina, "Powered by MalphasOS 9.8.7").orElseThrow();
+                LetrasDelPdf.Caja numero =
+                        LetrasDelPdf.caja(pdf, pagina, "Página " + pagina + " de " + hojas).orElseThrow();
+                LetrasDelPdf.Caja direccion = LetrasDelPdf.caja(pdf, pagina,
+                        "Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000").orElseThrow();
+                assertThat(direccion.hasta()).isLessThan(marca.desde());
+                assertThat(marca.hasta()).isLessThan(numero.desde());
+                // R14 · las tres en la misma línea de base: 1046,00 (medido el 2026-12-20, segunda vuelta). Sin
+                // el cuerpo cero de la caja del centro, la marca subía 1,5 px; con la caja arriba, 6,5.
+                assertThat(marca.base()).as("la hoja %d, la línea de base de la marca", pagina)
+                        .isCloseTo(numero.base(), within(0.25));
+                assertThat(direccion.base()).as("la hoja %d, la línea de base de la dirección", pagina)
+                        .isCloseTo(numero.base(), within(0.25));
+            }
+        }
     }
 }

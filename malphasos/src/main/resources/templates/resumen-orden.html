@@ -11,6 +11,9 @@
   <head>
     <meta charset="utf-8" />
     <title th:text="'Resumen de la orden N.º ' + ${hoja.numero}">Resumen de la orden</title>
+    <!-- Las propiedades del PDF (2026-12-20): el convertidor las lee de aquí y las escribe en el PDF. -->
+    <meta name="author" th:content="${hoja.empresa}" />
+    <meta name="generator" th:content="${marca.creador}" />
     <style th:inline="css">
       /* La fuente de la marca va dentro: Gotenberg no sale a internet a buscarla. */
       @font-face {
@@ -30,10 +33,22 @@
           U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
       }
 
-      /* La banda toca el borde en la primera hoja; las siguientes dejan margen arriba y abajo. */
+      /*
+        La banda toca el borde en la primera hoja; las siguientes dejan margen arriba y abajo.
+
+        La marca «Powered by MalphasOS» con la versión (2026-12-20), abajo a la derecha de cada página, también
+        de la primera: va en el @page general, y el :first solo cambia el margen. Un SVG que compone
+        PoweredByMark; mide 20 px y cabe en el margen de 28 px, que no cambia. Sin cuerpo cero: aquí no hay
+        número con el que alinearla, y bajaría 2 px hacia el borde del papel.
+      */
       @page {
         size: letter landscape;
         margin: 32px 0 28px;
+
+        @bottom-right {
+          padding-right: 48px;
+          content: url('[(${marca.dataUri})]');
+        }
       }
       @page :first {
         margin: 0 0 28px;

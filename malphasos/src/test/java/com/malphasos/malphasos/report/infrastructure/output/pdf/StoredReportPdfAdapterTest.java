@@ -19,6 +19,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,12 +57,19 @@ class StoredReportPdfAdapterTest {
         return motor;
     }
 
+    /** El adaptador de un servidor que corre en esa versión, con el mismo conversor y el mismo directorio. */
+    private StoredReportPdfAdapter adaptadorEn(String version) {
+        PoweredByMark marca = new PoweredByMark(version);
+
+        return new StoredReportPdfAdapter(conversor, new PrintableReportRenderer(
+                new ReportHtmlRenderer(motor(), "http://localhost:5173", marca),
+                new CalibrationHtmlRenderer(motor(), "http://localhost:5173", marca)),
+                new ReportPdfFileStore(directorio.toString()));
+    }
+
     @BeforeEach
     void montar() {
-        adaptador = new StoredReportPdfAdapter(conversor, new PrintableReportRenderer(
-                new ReportHtmlRenderer(motor(), "http://localhost:5173"),
-                new CalibrationHtmlRenderer(motor(), "http://localhost:5173")),
-                new ReportPdfFileStore(directorio.toString()));
+        adaptador = adaptadorEn("9.8.7");
         when(conversor.render(any())).thenReturn(new byte[] {1}, new byte[] {2}, new byte[] {3});
     }
 
@@ -193,6 +201,46 @@ class StoredReportPdfAdapterTest {
     }
 
     /**
+     * R9 (2026-12-20): la marca de cada página lleva la versión que corre, así que otra versión es otro HTML y otra
+     * huella. Cada informe guardado se vuelve a convertir la primera vez que se pide tras instalar una versión nueva,
+     * sin tocar {@code StoredReportPdfAdapter.VERSION}, y nadie recibe uno con la versión de antes.
+     */
+    @Test
+    @DisplayName("R9 · otra versión de MalphasOS cambia la huella del informe técnico; la misma versión, no")
+    void otraVersionOtraHuella() {
+        ReportSheet hoja = cerrado(new UnInforme().conLecturas());
+
+        assertThat(adaptadorEn("9.8.7").huella(hoja))
+                .isEqualTo(adaptador.huella(cerrado(new UnInforme().conLecturas())))
+                .isNotEqualTo(adaptadorEn("9.8.8").huella(hoja));
+        verify(conversor, never()).render(any());
+    }
+
+    @Test
+    @DisplayName("R9 · también la del informe de calibración")
+    void otraVersionOtraHuellaDeCalibracion() {
+        CalibrationSheet hoja = calibracion(UnaCalibracion.termohigrometro());
+
+        assertThat(adaptadorEn("9.8.7").huella(hoja)).isEqualTo(adaptador.huella(hoja))
+                .isNotEqualTo(adaptadorEn("9.8.8").huella(hoja));
+    }
+
+    @Test
+    @DisplayName("R9 · tras instalar otra versión, el PDF guardado con la anterior se convierte otra vez al pedirlo, y se queda uno")
+    void otraVersionSeRegenera() throws IOException {
+        byte[] conLaAnterior = adaptador.render(cerrado(new UnInforme().conLecturas()));
+        StoredReportPdfAdapter nuevo = adaptadorEn("9.8.8");
+
+        byte[] conLaNueva = nuevo.render(cerrado(new UnInforme().conLecturas()));
+        byte[] otraVez = nuevo.render(cerrado(new UnInforme().conLecturas()));
+
+        assertThat(conLaAnterior).isEqualTo(new byte[] {1});
+        assertThat(conLaNueva).isEqualTo(otraVez).isEqualTo(new byte[] {2});
+        verify(conversor, times(2)).render(any());
+        assertThat(guardados()).isEqualTo(1);
+    }
+
+    /**
      * La huella de un informe técnico fijo, escrita a mano (2026-12-11). Un cambio del documento que el informe no
      * imprime —la versión 4 congela los resultados de una calibración y el rango del modelo— no puede cambiar el HTML
      * de un informe que no calibra: si lo cambiara, todos los PDF guardados se volverían a convertir sin que nada de
@@ -222,7 +270,14 @@ class StoredReportPdfAdapterTest {
         assertThat(adaptador.huella(cerrado(conAclaracion))).isEqualTo(HUELLA_DEL_INFORME_FIJO);
     }
 
-    /** Medida sobre el informe de {@link UnInforme} con sus lecturas, cerrado operativo, antes de la versión 4. */
+    /**
+     * Medida sobre el informe de {@link UnInforme} con sus lecturas, cerrado operativo, antes de la versión 4. Escrita
+     * otra vez el 2026-12-20, cuando el pie ganó la marca «Powered by MalphasOS 9.8.7» (la versión de las pruebas): era
+     * {@code f2f48665…a930621b}. Y otra ese mismo día, cuando la cabeza ganó las dos {@code <meta>} de las propiedades
+     * del PDF: era {@code fb1b1287…2b2f026c}. Y otra en la segunda vuelta de ese día, cuando la marca pasó a 20 px y
+     * la caja del centro del pie a cuerpo cero: era {@code b926af32…0044a3cdea}; y cuando el comentario de las
+     * {@code <meta>} dejó de decir que las propiedades van a Gotenberg: era {@code 9cba0ca6…14aca2f6f}.
+     */
     private static final String HUELLA_DEL_INFORME_FIJO =
-            "f2f48665948d9338bf6b12656a48c8e06f3f8a3d23ef740484499ec4a930621b";
+            "c5d3027af652ba9772dd67e3b27d8f87735f53b95be06673077c11c6fa16770e";
 }

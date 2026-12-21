@@ -69,6 +69,10 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/malphasos-realm/protocol/openid-connect/certs}
 
 app:
+  # La version que corre, la de pom.xml: Maven sustituye el marcador al construir, porque el padre de Spring Boot
+  # filtra application*.yaml. Va en la marca "Powered by MalphasOS" de cada PDF. Si no tiene forma N.N.N el
+  # servidor no arranca: ver PoweredByMark.
+  version: '@project.version@'
   security:
     # La API exige token. SecurityConfig es seguro por omision, asi que esta linea solo existe
     # para poder apagarla de forma explicita en desarrollo; ver SecurityDisabledConfig.

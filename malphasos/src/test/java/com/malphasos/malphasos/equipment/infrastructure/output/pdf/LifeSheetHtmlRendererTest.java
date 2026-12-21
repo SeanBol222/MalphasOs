@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaDeVida;
 import com.malphasos.malphasos.equipment.domain.intervention.InterventionResult;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.time.LocalDate;
 import java.util.List;
 import org.jsoup.Jsoup;
@@ -21,7 +23,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  */
 class LifeSheetHtmlRendererTest {
 
-    private static final LifeSheetHtmlRenderer RENDERER = new LifeSheetHtmlRenderer(motor(), "https://malphasos.example/");
+    private static final PoweredByMark MARCA = new PoweredByMark("9.8.7");
+
+    private static final LifeSheetHtmlRenderer RENDERER =
+            new LifeSheetHtmlRenderer(motor(), "https://malphasos.example/", MARCA);
 
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
@@ -168,6 +173,41 @@ class LifeSheetHtmlRendererTest {
     }
 
     @Test
+    @DisplayName("R5 · el pie lleva a la derecha la marca «Powered by MalphasOS» y luego el número, centrados en vertical")
+    void laMarcaEnElPie() {
+        Document pie = Jsoup.parse(RENDERER.renderPie(new UnaHojaDeVida().impresa()));
+
+        Element derecha = pie.selectFirst(".pie > .pie__derecha");
+        assertThat(derecha).isNotNull();
+        assertThat(derecha.children()).hasSize(2);
+        Element marca = derecha.child(0);
+        assertThat(marca.tagName()).isEqualTo("img");
+        assertThat(marca.attr("src")).isEqualTo(MARCA.dataUri());
+        assertThat(marca.attr("alt")).isEmpty();
+        assertThat(marca.hasAttr("alt")).isTrue();
+        assertThat(marca.attr("height")).isEqualTo("20");
+        assertThat(derecha.child(1).text()).isEqualTo("Página de");
+        assertThat(derecha.child(1).select(".pageNumber, .totalPages")).hasSize(2);
+        // Una sola vez: el pie se repite en cada página.
+        assertThat(pie.select("img")).hasSize(1);
+
+        String css = pie.select("style").html().replaceAll("\\s+", " ");
+        assertThat(css).contains(".pie { display: flex; justify-content: space-between; align-items: center;")
+                .contains(".pie__derecha { display: flex; align-items: center; gap: 20px; }")
+                // C6 · 20 px con -2 px arriba y abajo: la fila sigue de 16 px y la línea del pie no se mueve.
+                .contains(".pie__derecha img { display: block; height: 20px; margin: -2px 0; }");
+    }
+
+    @Test
+    @DisplayName("R5 · la marca está también sin empresa configurada, y la hoja no la lleva: va solo en el pie")
+    void laMarcaSinEmpresaYSoloEnElPie() {
+        Document pie = Jsoup.parse(RENDERER.renderPie(new UnaHojaDeVida().sinEmpresa().impresa()));
+
+        assertThat(pie.selectFirst(".pie__derecha img").attr("src")).isEqualTo(MARCA.dataUri());
+        assertThat(RENDERER.render(new UnaHojaDeVida().impresa())).doesNotContain(MARCA.dataUri());
+    }
+
+    @Test
     @DisplayName("cada hoja mide la carta menos el margen del pie, que es donde Gotenberg lo pone")
     void altoDeHoja() {
         assertThat(LifeSheetHtmlRenderer.ALTO_DE_HOJA).isEqualTo("10.50in");
@@ -281,5 +321,27 @@ class LifeSheetHtmlRendererTest {
         assertThat(linea.selectFirst(".hv-responsable")).isNotNull();
         assertThat(linea.selectFirst(".hv-responsable").text()).contains("Ada Lovelace");
         assertThat(linea.selectFirst(".hv-descripcion").text()).isEqualTo("Limpieza y verificación eléctrica");
+    }
+
+    @Test
+    @DisplayName("R10 · la hoja lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = RENDERER.render(new UnaHojaDeVida().impresa());
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(PdfMetadata.fromHtml(html))
+                .contains(new PdfMetadata("Servicios Biomédicos de Ejemplo S.A.S.", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa, el creador sin autor; y el pie no lleva metadatos")
+    void lasPropiedadesSinEmpresaYElPie() {
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(new UnaHojaDeVida().sinEmpresa().impresa())))
+                .contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
+        assertThat(PdfMetadata.fromHtml(RENDERER.renderPie(new UnaHojaDeVida().impresa()))).isEmpty();
     }
 }

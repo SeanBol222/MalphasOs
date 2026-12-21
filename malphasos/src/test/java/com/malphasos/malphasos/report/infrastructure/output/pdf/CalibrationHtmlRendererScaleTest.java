@@ -6,6 +6,7 @@ import com.malphasos.malphasos.report.application.model.CalibrationSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.util.List;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -24,7 +25,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 class CalibrationHtmlRendererScaleTest {
 
     private static final CalibrationHtmlRenderer RENDERER =
-            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/");
+            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/", new PoweredByMark("9.8.7"));
 
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();

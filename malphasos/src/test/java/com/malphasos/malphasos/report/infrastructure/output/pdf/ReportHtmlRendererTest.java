@@ -8,11 +8,15 @@ import com.malphasos.malphasos.report.domain.serviceReport.Handover;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportAccessory;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.StepState;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +46,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  */
 class ReportHtmlRendererTest {
 
-    private static final ReportHtmlRenderer RENDERER = new ReportHtmlRenderer(motor(), "https://malphasos.example/");
+    private static final PoweredByMark MARCA = new PoweredByMark("9.8.7");
+
+    private static final ReportHtmlRenderer RENDERER =
+            new ReportHtmlRenderer(motor(), "https://malphasos.example/", MARCA);
 
     private static final DocumentImage PNG =
             new DocumentImage(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1}, "image/png");
@@ -596,5 +603,120 @@ class ReportHtmlRendererTest {
         assertThat(texto(hoja, "[data-observaciones]")).isEqualTo("Observaciones. Nota " + carga);
         assertThat(estilos(hoja)).contains(
                 "content: 'FT-002 " + carga + " · Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000';");
+    }
+
+    @Nested
+    @DisplayName("R5 · la marca «Powered by MalphasOS» en el pie de cada página (2026-12-20)")
+    class LaMarca {
+
+        private static String html(UnInforme informe) {
+            return RENDERER.render(ReportSheetComposer.compose(informe.vista()));
+        }
+
+        @Test
+        @DisplayName("va en la caja del centro del margen, pegada a la derecha, junto al número; una sola vez")
+        void enLaCajaDelCentro() {
+            String html = html(new UnInforme().conLecturas());
+            Map<String, String> centro = CajasDelMargen.caja(html, "bottom-center");
+
+            assertThat(centro).containsEntry("content", "url('" + MARCA.dataUri() + "')")
+                    .containsEntry("width", "520px")
+                    .containsEntry("text-align", "right")
+                    // C5 · cuerpo cero: el renglón mide lo que la imagen y la marca cae en la línea de «Página».
+                    .containsEntry("font-size", "0")
+                    .containsEntry("border-top", "1px solid #d7d3d3")
+                    // C7 · Chromium ya centra la caja.
+                    .doesNotContainKey("vertical-align");
+            // Una vez en el HTML: Chromium la repite en cada página por estar en el @page.
+            assertThat(html.split(Pattern.quote(MARCA.dataUri()), -1)).hasSize(2);
+            assertThat(CajasDelMargen.caja(html, "bottom-left").get("content")).doesNotContain("data:");
+            assertThat(CajasDelMargen.caja(html, "bottom-right").get("content")).doesNotContain("data:");
+        }
+
+        @Test
+        @DisplayName("A3 · tres cajas de ancho fijo: la dirección en 410 px, la marca en 520 y el número en 100")
+        void tresCajasDeAnchoFijo() {
+            String html = html(new UnInforme());
+            Map<String, String> izquierda = CajasDelMargen.caja(html, "bottom-left");
+            Map<String, String> derecha = CajasDelMargen.caja(html, "bottom-right");
+
+            assertThat(izquierda).containsEntry("width", "410px")
+                    .containsEntry("padding-left", "48px")
+                    .containsEntry("text-align", "left")
+                    .containsEntry("vertical-align", "middle")
+                    .containsEntry("font-size", "11px")
+                    .containsEntry("content",
+                            "'FT-002 · Versión 1 · Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000'");
+            assertThat(derecha).containsEntry("width", "100px")
+                    .containsEntry("padding-right", "48px")
+                    .containsEntry("text-align", "right")
+                    .containsEntry("vertical-align", "middle")
+                    .containsEntry("font-size", "11px")
+                    .containsEntry("content", "'Página ' counter(page) ' de ' counter(pages)");
+            // A5 · el margen de abajo no cambia: la paginación y las firmas al pie dependen de él.
+            assertThat(CajasDelMargen.paginas(html, "")).singleElement().asString()
+                    .contains("size: letter;").contains("margin: 0 0 30px;");
+        }
+
+        @Test
+        @DisplayName("está también sin empresa configurada, en un borrador, cerrado y sin la firma de quien recibe")
+        void enTodoInforme() {
+            UnInforme sinEmpresa = new UnInforme();
+            sinEmpresa.empresa = null;
+            UnInforme borrador = new UnInforme();
+            UnInforme cerradoSinRecibe = new UnInforme().conLecturas().cerrado(ServiceResult.OPERATIVO);
+
+            assertThat(borrador.estado).isEqualTo(ReportState.BORRADOR);
+            assertThat(cerradoSinRecibe.recibe).isNull();
+            for (UnInforme informe : List.of(sinEmpresa, borrador, cerradoSinRecibe)) {
+                assertThat(CajasDelMargen.caja(html(informe), "bottom-center"))
+                        .containsEntry("content", "url('" + MARCA.dataUri() + "')");
+            }
+            assertThat(CajasDelMargen.caja(html(sinEmpresa), "bottom-left")).containsEntry("content", "''");
+            assertThat(Jsoup.parse(html(borrador)).select("[data-borrador]")).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("lleva la versión que corre: otra versión, otra marca")
+        void laVersionQueCorre() {
+            ReportHtmlRenderer otra = new ReportHtmlRenderer(motor(), "https://malphasos.example/",
+                    new PoweredByMark("12.10.3"));
+
+            assertThat(CajasDelMargen.caja(otra.render(ReportSheetComposer.compose(new UnInforme().vista())),
+                    "bottom-center")).containsEntry("content", "url('" + new PoweredByMark("12.10.3").dataUri() + "')");
+        }
+    }
+
+    @Test
+    @DisplayName("R10 · lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = RENDERER.render(ReportSheetComposer.compose(new UnInforme().vista()));
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(cabeza.selectFirst("head > meta[name=author]").attr("content"))
+                .isEqualTo("Servicios de Ejemplo S.A.S.");
+        assertThat(PdfMetadata.fromHtml(html))
+                .contains(new PdfMetadata("Servicios de Ejemplo S.A.S.", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa configurada, el creador sin autor; y un nombre con comillas y & llega entero")
+    void lasPropiedadesSinEmpresaYConComillas() {
+        UnInforme sinEmpresa = new UnInforme();
+        sinEmpresa.empresa = null;
+        UnInforme conComillas = new UnInforme();
+        ReportDocument.Empresa e = conComillas.empresa;
+        conComillas.empresa = new ReportDocument.Empresa("Pérez & \"Hijos\" <S.A.S.>", e.nit(), e.direccion(),
+                e.ciudad(), e.movil(), e.garantia(), e.aclaracion(), e.codigoInforme(), e.huellaDelLogo(),
+                e.aclaracionCalibracion());
+
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(ReportSheetComposer.compose(sinEmpresa.vista()))))
+                .contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
+        assertThat(PdfMetadata.fromHtml(RENDERER.render(ReportSheetComposer.compose(conComillas.vista()))))
+                .contains(new PdfMetadata("Pérez & \"Hijos\" <S.A.S.>", "MalphasOS 9.8.7"));
     }
 }

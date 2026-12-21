@@ -6,6 +6,9 @@ import com.malphasos.malphasos.report.application.model.WorkOrderScheduleSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.WorkOrderScheduleComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaOrdenAtendida;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfMetadata;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument;
 import java.time.LocalDate;
 import org.jsoup.Jsoup;
@@ -20,8 +23,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 /** Lo que imprime el cronograma de una orden (2026-10-31), leído en el HTML que Gotenberg convierte. */
 class WorkOrderScheduleHtmlRendererTest {
 
+    private static final PoweredByMark MARCA = new PoweredByMark("9.8.7");
+
     private static final WorkOrderScheduleHtmlRenderer RENDERER =
-            new WorkOrderScheduleHtmlRenderer(motor(), "https://malphasos.example/");
+            new WorkOrderScheduleHtmlRenderer(motor(), "https://malphasos.example/", MARCA);
     private static final DocumentImage LOGO =
             new DocumentImage(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1}, "image/png");
 
@@ -144,5 +149,63 @@ class WorkOrderScheduleHtmlRendererTest {
         assertThat(hoja.selectFirst("[data-firma-supervisor-nombre]").text()).isEqualTo("Luis Peña");
         assertThat(hoja.selectFirst("[data-firma-supervisor-detalle]").text())
                 .isEqualTo("Supervisor responsable · Ingeniero biomédico · Aprobó el 02 nov 2026");
+    }
+
+    /**
+     * El HTML tal como lo escribe Thymeleaf, sin pasar por Jsoup, para leer su CSS y su cabeza como los lee el
+     * convertidor: la marca va en una caja del margen del {@code @page}.
+     */
+    private static String html(String empresa) {
+        WorkOrderScheduleSheet hoja = WorkOrderScheduleComposer.compose(UnaOrdenAtendida.ORDEN, semestral(),
+                UnaOrdenAtendida.reportes(), empresa, null);
+
+        return RENDERER.render(hoja);
+    }
+
+    @Test
+    @DisplayName("R5 · la marca «Powered by MalphasOS» va abajo a la derecha de cada página, también de la primera")
+    void laMarca() {
+        String html = html("Empresa de Prueba");
+
+        assertThat(CajasDelMargen.caja(html, "bottom-right"))
+                .containsEntry("content", "url('" + MARCA.dataUri() + "')")
+                .containsEntry("padding-right", "48px")
+                // C7 · Chromium ya centra la caja; C8 · sin cuerpo cero, porque no hay número con el que alinear.
+                .doesNotContainKey("vertical-align")
+                .doesNotContainKey("font-size");
+        // En el @page general: el de la primera página solo cambia el margen y no la tapa.
+        assertThat(CajasDelMargen.caja(html, ":first", "bottom-right")).isEmpty();
+        assertThat(CajasDelMargen.paginas(html, ":first")).singleElement().asString()
+                .doesNotContain("@bottom").contains("margin: 0 0 28px;");
+        // A5 · el margen de abajo sigue en 28 px.
+        assertThat(CajasDelMargen.paginas(html, "")).singleElement().asString()
+                .contains("size: letter landscape;").contains("margin: 32px 0 28px;");
+        assertThat(html.split(java.util.regex.Pattern.quote(MARCA.dataUri()), -1)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("R5 · la marca está también sin empresa configurada")
+    void laMarcaSinEmpresa() {
+        assertThat(CajasDelMargen.caja(html(null), "bottom-right"))
+                .containsEntry("content", "url('" + MARCA.dataUri() + "')");
+    }
+
+    @Test
+    @DisplayName("R10 · lleva tras el título sus dos <meta>: el autor es la empresa y el creador, MalphasOS con su versión")
+    void lasPropiedadesDelPdf() {
+        String html = html("Empresa de Prueba");
+        Document cabeza = Jsoup.parse(html);
+        Element titulo = cabeza.selectFirst("head > title");
+        assertThat(titulo.nextElementSibling().attr("name")).isEqualTo("author");
+        assertThat(titulo.nextElementSibling().nextElementSibling().attr("name")).isEqualTo("generator");
+        assertThat(cabeza.select("head > meta[name=generator]")).singleElement()
+                .extracting(e -> e.attr("content")).isEqualTo("MalphasOS 9.8.7");
+        assertThat(PdfMetadata.fromHtml(html)).contains(new PdfMetadata("Empresa de Prueba", MARCA.creador()));
+    }
+
+    @Test
+    @DisplayName("R11 · sin empresa, el creador sin autor")
+    void lasPropiedadesSinEmpresa() {
+        assertThat(PdfMetadata.fromHtml(html(null))).contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
     }
 }
