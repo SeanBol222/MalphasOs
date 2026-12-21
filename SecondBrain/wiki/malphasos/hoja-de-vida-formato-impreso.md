@@ -7,6 +7,8 @@ estado: incompleto
 updated: 2026-12-18
 ---
 
+> **Desactualizada en parte desde el 2026-12-21** (el pie de la hoja lleva ahora, junto a «Página X de Y», la marca «Powered by MalphasOS <versión>», y el PDF lleva Autor, Creador y Productor propios, unión `c98d5134`): lo vigente está en el código y en el artifact de arquitectura.
+
 # La hoja de vida impresa: qué hace falta para producirla
 
 **Qué es esta nota**: el plan para llevar a la aplicación el formato de hoja de vida que el usuario

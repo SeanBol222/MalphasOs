@@ -3,7 +3,7 @@ name: historia-del-archivo-de-convenciones
 description: El CONVENCIONES.md de la raíz tal como estaba el 2026-12-20 antes de adelgazarlo, copiado literal, y desde entonces el registro de lo que ese archivo decía y cuándo cambió
 tags: [malphasos, convenciones, historia, registro, "describe:malphasos"]
 estado: estable
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Historia del archivo de convenciones
@@ -590,3 +590,31 @@ Cuarta pasada del día sobre «Versiones» y sobre la línea de la deuda.
 - **«Antes de decidir…», filas de deuda**: decía «**173** filas de deuda propia, **110 abiertas**» y ahora «**174** …
   **111 abiertas**», recontadas el 2026-12-20 con la receta de la propia nota (174 filas, 63 tachadas, 111
   abiertas): entró una fila abierta (validar el paquete de carga sobre una base que ya lo tiene) y ninguna se cerró.
+
+### 2026-12-21 — «Powered by MalphasOS» en los PDF (unión `c98d5134`)
+
+Quinta pasada sobre el archivo desde el adelgazamiento, tras unir a `main` la marca y las propiedades de los PDF
+(sin migración, sin cambio del API y sin cambio en el frontend).
+
+- **Fila `shared/domain`**: no decía nada de los PDF. Ahora añade que cada PDF de los cinco documentos lleva
+  «Powered by MalphasOS <versión>» en cada página y las propiedades Autor, Creador y Productor, que el servidor
+  escribe con PDFBox; que la versión sale de `app.version` (`pom.xml`) y el servidor no arranca si no es `N.N.N`;
+  y que un PDF que no puede sellarse falla. **Por qué**: son reglas que el código impone hoy y que quien toque un
+  pie o una plantilla de PDF necesita saber antes de empezar.
+- **«Versiones»**: añade que la marca entró después de la 2.0.0 sin subir el número, y que `pom.xml` sigue en
+  2.0.0, así que los PDF dicen «2.0.0» hasta que el usuario decida el número, el `CHANGELOG.md` y la etiqueta.
+- **«Pruebas»**: decía «servidor **4031** elementos `<testcase` en 333 XML de Surefire … medidos por `qa-tester`
+  el 2026-12-20 sobre `e87589b7`» y «Nadie corrió la suite del servidor sobre el árbol combinado final; desde
+  `e87589b7` lo único que cambió dentro de `malphasos/` es el número de versión de `pom.xml` (`25df1715`)». Ahora
+  dice **4157** en 338 XML, cero fallos en el orden por defecto y en el alfabético inverso, medidos por `qa-tester`
+  sobre `d1311869`, la punta de la rama que se unió, y que `malphasos/` de esa punta es idéntico al del merge
+  `c98d5134` (`git diff --stat d1311869 c98d5134 -- malphasos malphasos-frontend` sale vacío, comprobado el
+  2026-12-21); la cifra del frontend (2677 sobre `a4c0bb75`) se mantiene porque `malphasos-frontend/` no cambió.
+  **Por qué**: la frase de «nadie corrió» dejó de ser cierta, porque la suite corrió sobre un árbol idéntico al
+  combinado. Las 4031 eran ciertas para `e87589b7`.
+- **«Antes de decidir…», filas de deuda**: decía «**174** filas de deuda propia, **111 abiertas**» y ahora «**183** …
+  **120 abiertas**», recontadas el 2026-12-21 con la receta de la propia nota (183 filas, 63 tachadas, 120 abiertas):
+  entraron nueve filas abiertas (cada versión invalida los PDF guardados, un informe viejo muestra la versión de
+  hoy, la caja izquierda del pie de 410 px, la fuente repetida en el SVG de la marca, la marca a 2 mm del borde, la
+  versión de tres cifras, el lector de `<meta>`, el PDF sellado que depende de código fuera del HTML y la página sin
+  `generator`) y ninguna se cerró.
