@@ -133,9 +133,15 @@ class WorkOrderSummaryHtmlRendererTest {
                 .isEqualTo("Supervisor responsable · Ingeniero biomédico · Aprobó el 02 nov 2026");
     }
 
-    /** El HTML tal cual, para leer su CSS: la marca va en una caja del margen del {@code @page}. */
+    /**
+     * El HTML tal como lo escribe Thymeleaf, sin pasar por Jsoup, para leer su CSS y su cabeza como los lee el
+     * convertidor: la marca va en una caja del margen del {@code @page}.
+     */
     private static String html(String empresa) {
-        return pintar(empresa, null).outerHtml();
+        WorkOrderSummarySheet hoja = WorkOrderSummaryComposer.compose(UnaOrdenAtendida.ORDEN,
+                UnaOrdenAtendida.documento(LocalDate.of(2026, 10, 18)), UnaOrdenAtendida.reportes(), empresa, null);
+
+        return RENDERER.render(hoja);
     }
 
     @Test
