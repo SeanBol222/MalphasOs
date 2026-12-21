@@ -16,7 +16,7 @@
   <head>
     <meta charset="utf-8" />
     <title th:text="'Informe de calibración N.º ' + ${hoja.numero}">Informe de calibración</title>
-    <!-- Las propiedades del PDF (2026-12-20): el convertidor las lee de aquí y se las pasa a Gotenberg. -->
+    <!-- Las propiedades del PDF (2026-12-20): el convertidor las lee de aquí y las escribe en el PDF. -->
     <meta name="author" th:content="${hoja.empresa}" />
     <meta name="generator" th:content="${marca.creador}" />
     <style th:inline="css">

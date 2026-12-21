@@ -1,25 +1,37 @@
 package com.malphasos.malphasos.shared.infrastructure.output.pdf;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.LinkedHashMap;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.List;
-import java.util.Map;
+import java.util.TimeZone;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentInformation;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Las propiedades del PDF que la página declara en su {@code <head>} (2026-12-20): qué se lee, cómo se limpia el
- * nombre de la empresa, que lo escribe un administrador, y el JSON que va a Gotenberg. Que Gotenberg las escriba lo
- * prueba {@link GotenbergPdfConverterTest}.
+ * nombre de la empresa, que lo escribe un administrador, y cómo se escriben en el PDF. Que salgan así en un PDF de
+ * Chromium de verdad lo prueba {@link GotenbergPdfConverterTest}.
  */
 class PdfMetadataTest {
-
-    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** Una página con esas etiquetas en la cabeza, como las deja Thymeleaf. */
     private static String pagina(String cabeza) {
@@ -36,9 +48,68 @@ class PdfMetadataTest {
         return PdfMetadata.fromHtml(html).orElseThrow().autor();
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> leido(String json) {
-        return JSON.readValue(json, LinkedHashMap.class);
+    /** El 2026-12-20 a las 09:30 en Bogotá: las fechas que tiene que conservar. */
+    private static final Calendar CREADO = fecha(9);
+    private static final Calendar MODIFICADO = fecha(10);
+
+    private static Calendar fecha(int hora) {
+        Calendar fecha = new GregorianCalendar(TimeZone.getTimeZone("America/Bogota"));
+        fecha.clear();
+        fecha.set(2026, Calendar.DECEMBER, 20, hora, 30, 0);
+        return fecha;
+    }
+
+    /**
+     * Un PDF 1.4 de dos páginas con las propiedades que deja Chromium: el título de la página, sus fechas, la cadena
+     * del navegador como creador y Skia como productor, y ningún autor.
+     */
+    static byte[] comoElDeChromium() {
+        try (PDDocument documento = new PDDocument()) {
+            for (String texto : List.of("Primera hoja del informe", "Segunda hoja del informe")) {
+                PDPage hoja = new PDPage();
+                documento.addPage(hoja);
+                try (PDPageContentStream contenido = new PDPageContentStream(documento, hoja)) {
+                    contenido.beginText();
+                    contenido.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                    contenido.newLineAtOffset(72, 700);
+                    contenido.showText(texto);
+                    contenido.endText();
+                }
+            }
+            PDDocumentInformation propiedades = documento.getDocumentInformation();
+            propiedades.setTitle("Informe técnico N.º 1");
+            propiedades.setCreator("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/140.0.0.0");
+            propiedades.setProducer("Skia/PDF m140");
+            propiedades.setCreationDate(CREADO);
+            propiedades.setModificationDate(MODIFICADO);
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            // PDF 1.4 sin flujos de objetos, como lo deja Chromium.
+            documento.save(salida, org.apache.pdfbox.pdfwriter.compress.CompressParameters.NO_COMPRESSION);
+            return salida.toByteArray();
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
+
+    private static PDDocumentInformation propiedades(byte[] pdf) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            return documento.getDocumentInformation();
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
+
+    private static String texto(byte[] pdf) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            return documento.getNumberOfPages() + "|" + new PDFTextStripper().getText(documento);
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
+
+    /** Cuántas veces sale ese texto en los bytes del archivo. */
+    static int veces(byte[] pdf, String texto) {
+        return new String(pdf, StandardCharsets.ISO_8859_1).split(java.util.regex.Pattern.quote(texto), -1).length - 1;
     }
 
     @Nested
@@ -72,6 +143,16 @@ class PdfMetadataTest {
             assertThat(autor(con("Servi\u0000cios\u0007 de\u001b Ejemplo\u007f"))).isEqualTo("Servicios de Ejemplo");
             assertThat(autor(con("Servi&#0;cios &#7;de &#127;Ejemplo"))).isEqualTo("Servicios de Ejemplo");
             assertThat(autor(con("Una\u2028Dos"))).isEqualTo("Una Dos");
+        }
+
+        @Test
+        @DisplayName("C9 · quita también los caracteres de formato: un cambio de dirección de escritura en medio no queda")
+        void losDeFormato() {
+            assertThat(autor(con("Servicios \u202Eacimédoib\u202C S.A.S."))).isEqualTo("Servicios acimédoib S.A.S.");
+            assertThat(autor(con("Servi&#x202E;cios"))).isEqualTo("Servicios");
+            assertThat(autor(con("Ejem\u200Bplo\uFEFF\u2066S.A.S.\u2069"))).isEqualTo("EjemploS.A.S.");
+            assertThat(PdfMetadata.fromHtml(pagina("<meta name=\"generator\" content=\"Malphas\u200DOS 9.8.7\" />"))
+                    .orElseThrow().creador()).isEqualTo("MalphasOS 9.8.7");
         }
 
         @Test
@@ -109,7 +190,7 @@ class PdfMetadataTest {
                 "<html><head><meta name=\"generator\" content=\"   \" /></head><body></body></html>",
                 "<html><head><meta name=\"generator\" /></head><body></body></html>",
                 "<html><header><meta name=\"generator\" content=\"X\" /></header></html>"})
-        @DisplayName("sin <head>, sin metas o sin creador, ninguna: el convertidor no manda el campo")
+        @DisplayName("sin <head>, sin metas o sin creador, ninguna: el PDF sale como lo deja Chromium")
         void ninguna(String html) {
             assertThat(PdfMetadata.fromHtml(html)).isEmpty();
         }
@@ -126,13 +207,16 @@ class PdfMetadataTest {
     class SinAutor {
 
         @ParameterizedTest(name = "«{0}»")
-        @ValueSource(strings = {"", "   ", "\n\t", "&#10;", "\u0000"})
-        @DisplayName("un autor vacío o solo de blancos no es un autor")
+        @ValueSource(strings = {"", "   ", "\n\t", "&#10;", "\u0000", "\u200B", "\u202E \u200B"})
+        @DisplayName("un autor vacío, solo de blancos o solo de caracteres de formato no es un autor")
         void vacio(String autor) {
             PdfMetadata metadatos = PdfMetadata.fromHtml(con(autor)).orElseThrow();
 
             assertThat(metadatos.autor()).isNull();
-            assertThat(leido(metadatos.toJson())).doesNotContainKey("Author");
+            byte[] sellado = metadatos.escribirEn(comoElDeChromium());
+            // Ni siquiera la clave: un «Autor» vacío sale como un campo en blanco en la ventana de propiedades.
+            assertThat(propiedades(sellado).getCOSObject().containsKey(COSName.AUTHOR)).isFalse();
+            assertThat(veces(sellado, "/Author")).isZero();
         }
 
         @Test
@@ -147,37 +231,79 @@ class PdfMetadataTest {
     }
 
     @Nested
-    @DisplayName("R12 · el JSON del campo metadata")
-    class ElJson {
+    @DisplayName("R12 · escribirEn reescribe el PDF entero con sus propiedades")
+    class EscribirEn {
 
         @Test
-        @DisplayName("Author, Creator y Producer, en ese orden; el productor es MalphasOS (Chromium)")
-        void lasClaves() {
-            String json = new PdfMetadata("Servicios de Ejemplo S.A.S.", "MalphasOS 9.8.7").toJson();
+        @DisplayName("Autor, Creador y Productor; el título, las fechas, las páginas y el texto, como estaban")
+        void lasPropiedades() {
+            byte[] original = comoElDeChromium();
+            byte[] sellado = new PdfMetadata("Servicios de Ejemplo S.A.S.", "MalphasOS 9.8.7").escribirEn(original);
 
-            assertThat(leido(json)).containsExactly(Map.entry("Author", "Servicios de Ejemplo S.A.S."),
-                    Map.entry("Creator", "MalphasOS 9.8.7"), Map.entry("Producer", "MalphasOS (Chromium)"));
+            PDDocumentInformation propiedades = propiedades(sellado);
+            assertThat(propiedades.getAuthor()).isEqualTo("Servicios de Ejemplo S.A.S.");
+            assertThat(propiedades.getCreator()).isEqualTo("MalphasOS 9.8.7");
+            assertThat(propiedades.getProducer()).isEqualTo("MalphasOS (Chromium)");
             assertThat(PdfMetadata.PRODUCTOR).isEqualTo("MalphasOS (Chromium)");
+            assertThat(propiedades.getTitle()).isEqualTo("Informe técnico N.º 1");
+            assertThat(propiedades.getCreationDate().getTimeInMillis()).isEqualTo(CREADO.getTimeInMillis());
+            assertThat(propiedades.getModificationDate().getTimeInMillis()).isEqualTo(MODIFICADO.getTimeInMillis());
+            assertThat(texto(sellado)).isEqualTo(texto(original)).startsWith("2|")
+                    .contains("Primera hoja del informe", "Segunda hoja del informe");
         }
 
         @Test
-        @DisplayName("sin autor, solo Creator y Producer")
-        void sinAutor() {
-            assertThat(leido(new PdfMetadata(null, "MalphasOS 9.8.7").toJson()).keySet())
-                    .containsExactly("Creator", "Producer");
-        }
+        @DisplayName("un solo startxref y un solo %%EOF: no queda nada del creador ni del productor de antes")
+        void reescritoEntero() {
+            byte[] sellado = new PdfMetadata("Servicios de Ejemplo S.A.S.", "MalphasOS 9.8.7")
+                    .escribirEn(comoElDeChromium());
 
-        @Test
-        @DisplayName("un nombre con comillas, barra invertida, llaves y tildes da un JSON válido que dice lo mismo")
-        void escapado() {
-            for (String nombre : List.of("El \"Mejor\" \\ Servicio", "\",\"Producer\":\"otro", "{}[]:,",
-                    "Compañía «Ñandú» & Hijos", "O'Brien")) {
-                String json = PdfMetadata.fromHtml(con(org.springframework.web.util.HtmlUtils.htmlEscape(nombre)))
-                        .orElseThrow().toJson();
-
-                assertThat(leido(json)).as(nombre).containsEntry("Author", nombre)
-                        .containsEntry("Producer", "MalphasOS (Chromium)").hasSize(3);
+            assertThat(veces(sellado, "startxref")).isEqualTo(1);
+            assertThat(veces(sellado, "%%EOF")).isEqualTo(1);
+            for (String rastro : List.of("HeadlessChrome", "Mozilla/5.0", "Skia", "X11", "Linux")) {
+                assertThat(veces(sellado, rastro)).as(rastro).isZero();
             }
+            // C2 · sin comprimir la estructura sigue siendo PDF 1.4, sin flujos de objetos.
+            assertThat(new String(sellado, 0, 8, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF-1.4");
+            assertThat(veces(sellado, "/ObjStm")).isZero();
+        }
+
+        @Test
+        @DisplayName("sin autor, no hay «Autor», y el creador y el productor sí")
+        void sinAutor() {
+            byte[] sellado = new PdfMetadata(null, "MalphasOS 9.8.7").escribirEn(comoElDeChromium());
+
+            PDDocumentInformation propiedades = propiedades(sellado);
+            assertThat(propiedades.getCOSObject().containsKey(COSName.AUTHOR)).isFalse();
+            assertThat(propiedades.getCreator()).isEqualTo("MalphasOS 9.8.7");
+            assertThat(propiedades.getProducer()).isEqualTo("MalphasOS (Chromium)");
+            assertThat(propiedades.getTitle()).isEqualTo("Informe técnico N.º 1");
+        }
+
+        @Test
+        @DisplayName("un nombre con tildes, ñ, «», &, comillas, apóstrofo, paréntesis y barra invertida dice lo mismo")
+        void elNombreTalCual() {
+            for (String nombre : List.of("Compañía «Ñandú» & Hijos S.A.S.", "El \"Mejor\" Servicio", "O'Brien",
+                    "Servicios (Bogotá) ((S.A.S.)", "Barra \\ invertida )", "Ünïcödé — 😀")) {
+                String limpio = PdfMetadata.fromHtml(con(org.springframework.web.util.HtmlUtils.htmlEscape(nombre)))
+                        .orElseThrow().autor();
+                byte[] sellado = new PdfMetadata(limpio, "MalphasOS 9.8.7").escribirEn(comoElDeChromium());
+
+                assertThat(propiedades(sellado).getAuthor()).as(nombre).isEqualTo(nombre);
+            }
+        }
+
+        @Test
+        @DisplayName("C3 · si los bytes no son un PDF que se pueda abrir, falla: no se entrega sin sellar")
+        void noEsUnPdf() {
+            PdfMetadata metadatos = new PdfMetadata("Empresa", "MalphasOS 9.8.7");
+
+            for (byte[] roto : List.of(new byte[0], "%PDF-1.4 no es un PDF".getBytes(StandardCharsets.US_ASCII),
+                    "<html></html>".getBytes(StandardCharsets.US_ASCII))) {
+                assertThatThrownBy(() -> metadatos.escribirEn(roto))
+                        .isInstanceOf(PdfConverterUnavailableException.class).hasCauseInstanceOf(IOException.class);
+            }
+            assertThatThrownBy(() -> metadatos.escribirEn(null)).isInstanceOf(PdfConverterUnavailableException.class);
         }
     }
 }

@@ -326,16 +326,22 @@ class CalibrationHtmlRendererTest {
                 .contains("size: letter;").contains("margin: 0 0 30px;");
     }
 
-    @Test
-    @DisplayName("R5 · la marca está también en un borrador y con el pie vacío de una empresa sin configurar")
-    void laMarcaEnTodoInforme() {
+    /** La hoja de una balanza como queda sin empresa configurada: sin logotipo ni nombre, y con el pie vacío. */
+    private static CalibrationSheet sinEmpresa() {
         CalibrationSheet base = hoja(UnaCalibracion.balanza());
-        CalibrationSheet sinEmpresa = new CalibrationSheet(base.borrador(), base.numero(), base.numeroOrden(),
+
+        return new CalibrationSheet(base.borrador(), base.numero(), base.numeroOrden(),
                 null, null, base.lineaDelEquipo(), base.idReporte(), base.estado(), base.cliente(),
                 base.equipo(), base.ingreso(), base.metodo(), base.condiciones(), base.trazabilidad(),
                 base.notasTrazabilidad(), base.parametros(), base.resumen(), base.incertidumbre(), base.conformidad(),
                 base.relato(), base.observaciones(), base.aclaracion(), base.reproduccion(), base.firmas(), "",
                 base.hojaDeVida());
+    }
+
+    @Test
+    @DisplayName("R5 · la marca está también en un borrador y con el pie vacío de una empresa sin configurar")
+    void laMarcaEnTodoInforme() {
+        CalibrationSheet sinEmpresa = sinEmpresa();
 
         for (CalibrationSheet hoja : List.of(hoja(UnaCalibracion.termohigrometro().borrador()), sinEmpresa)) {
             assertThat(CajasDelMargen.caja(RENDERER.render(hoja), "bottom-center"))
@@ -361,13 +367,7 @@ class CalibrationHtmlRendererTest {
     @Test
     @DisplayName("R11 · sin empresa, el creador sin autor")
     void lasPropiedadesSinEmpresa() {
-        CalibrationSheet base = hoja(UnaCalibracion.balanza());
-        CalibrationSheet sinEmpresa = new CalibrationSheet(base.borrador(), base.numero(), base.numeroOrden(),
-                null, null, base.lineaDelEquipo(), base.idReporte(), base.estado(), base.cliente(),
-                base.equipo(), base.ingreso(), base.metodo(), base.condiciones(), base.trazabilidad(),
-                base.notasTrazabilidad(), base.parametros(), base.resumen(), base.incertidumbre(), base.conformidad(),
-                base.relato(), base.observaciones(), base.aclaracion(), base.reproduccion(), base.firmas(), "",
-                base.hojaDeVida());
+        CalibrationSheet sinEmpresa = sinEmpresa();
 
         assertThat(PdfMetadata.fromHtml(RENDERER.render(sinEmpresa))).contains(new PdfMetadata(null, "MalphasOS 9.8.7"));
     }

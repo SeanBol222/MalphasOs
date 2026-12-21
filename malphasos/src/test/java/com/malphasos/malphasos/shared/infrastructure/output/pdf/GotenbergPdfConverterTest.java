@@ -48,6 +48,8 @@ class GotenbergPdfConverterTest {
     /** Se abre con la primera petición que llega al servidor. */
     private final CountDownLatch primeraAbierta = new CountDownLatch(1);
     private volatile long tarda = 150;
+    /** Lo que contesta el servidor: unos bytes que empiezan como un PDF y no lo son, salvo que una prueba lo cambie. */
+    private volatile byte[] respuesta = PDF;
     /** El cuerpo de cada petición que llegó, en UTF-8: las partes del formulario que se mandaron. */
     private final List<String> cuerpos = new CopyOnWriteArrayList<>();
 
@@ -68,9 +70,10 @@ class GotenbergPdfConverterTest {
                 abiertas.decrementAndGet();
             }
             atendidas.incrementAndGet();
-            intercambio.sendResponseHeaders(200, PDF.length);
-            try (OutputStream respuesta = intercambio.getResponseBody()) {
-                respuesta.write(PDF);
+            byte[] contesta = respuesta;
+            intercambio.sendResponseHeaders(200, contesta.length);
+            try (OutputStream salida = intercambio.getResponseBody()) {
+                salida.write(contesta);
             }
         });
         servidor.start();
@@ -186,37 +189,80 @@ class GotenbergPdfConverterTest {
         return cuerpo.substring(desde, cuerpo.indexOf("\r\n--", desde));
     }
 
-    @Test
-    @DisplayName("R13 · una página con sus metas manda el campo metadata, con el JSON de PdfMetadata, en UTF-8")
-    void mandaLosMetadatos() {
-        new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30)).convert(conMetas("Compañía «Ñandú» &amp; Hijos"));
+    private static PDDocumentInformation propiedades(byte[] pdf) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            return documento.getDocumentInformation();
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
 
-        assertThat(cuerpos).hasSize(1);
-        assertThat(campo(cuerpos.get(0), "metadata")).isEqualTo("{\"Author\":\"Compañía «Ñandú» & Hijos\","
-                + "\"Creator\":\"MalphasOS 9.8.7\",\"Producer\":\"MalphasOS (Chromium)\"}");
+    /**
+     * R13 · los bytes no dicen nada del navegador, de Skia ni de ExifTool, y el archivo tiene un solo final: una
+     * actualización añadida al final dejaría dentro el diccionario de Chromium.
+     */
+    static void sinRastroDelNavegador(byte[] pdf) {
+        for (String rastro : List.of("HeadlessChrome", "Skia", "Mozilla/5.0", "ExifTool")) {
+            assertThat(PdfMetadataTest.veces(pdf, rastro)).as(rastro).isZero();
+        }
+        assertThat(PdfMetadataTest.veces(pdf, "startxref")).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("R13 · una página sin metas se manda como antes, sin el campo metadata")
-    void sinMetasSinCampo() {
-        new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30)).convert("<p>hola</p>");
+    @DisplayName("R13 · una página con sus metas sale sellada por el servidor, sin mandarle a Gotenberg el campo metadata")
+    void sellaElServidor() {
+        respuesta = PdfMetadataTest.comoElDeChromium();
+        byte[] pdf = new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30))
+                .convert(conMetas("Compañía «Ñandú» &amp; Hijos"));
 
+        assertThat(cuerpos).hasSize(1);
+        assertThat(cuerpos.get(0)).doesNotContain("name=\"metadata\"");
+        PDDocumentInformation info = propiedades(pdf);
+        assertThat(info.getAuthor()).isEqualTo("Compañía «Ñandú» & Hijos");
+        assertThat(info.getCreator()).isEqualTo("MalphasOS 9.8.7");
+        assertThat(info.getProducer()).isEqualTo("MalphasOS (Chromium)");
+        sinRastroDelNavegador(pdf);
+    }
+
+    @Test
+    @DisplayName("R13 · una página sin metas se manda y se devuelve como antes, byte a byte")
+    void sinMetasComoAntes() {
+        byte[] pdf = new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30)).convert("<p>hola</p>");
+
+        assertThat(pdf).isEqualTo(PDF);
         assertThat(cuerpos).hasSize(1);
         assertThat(cuerpos.get(0)).doesNotContain("name=\"metadata\"");
         assertThat(campo(cuerpos.get(0), "printBackground")).isEqualTo("true");
     }
 
     @Test
-    @DisplayName("R13 · con pie, el campo va una vez y sale de la página: el pie no lleva metadatos")
-    void conPieUnaVez() {
+    @DisplayName("R13 · con pie, las propiedades salen de la página: las del pie no cuentan")
+    void conPieLasDeLaPagina() {
+        respuesta = PdfMetadataTest.comoElDeChromium();
         String pie = "<html><head><meta name=\"generator\" content=\"OTRO\" />"
                 + "<meta name=\"author\" content=\"PIE\" /></head><body>pie</body></html>";
-        new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30)).convert(conMetas(null), pie, 0.5);
+        byte[] pdf = new GotenbergPdfConverter(url(), 1, Duration.ofSeconds(30)).convert(conMetas(null), pie, 0.5);
 
-        String cuerpo = cuerpos.get(0);
-        assertThat(cuerpo.split("name=\"metadata\"", -1)).hasSize(2);
-        assertThat(campo(cuerpo, "metadata"))
-                .isEqualTo("{\"Creator\":\"MalphasOS 9.8.7\",\"Producer\":\"MalphasOS (Chromium)\"}");
+        assertThat(cuerpos.get(0)).doesNotContain("name=\"metadata\"");
+        assertThat(campo(cuerpos.get(0), "marginBottom")).isEqualTo("0.50");
+        PDDocumentInformation info = propiedades(pdf);
+        assertThat(info.getAuthor()).isNull();
+        assertThat(info.getCreator()).isEqualTo("MalphasOS 9.8.7");
+        sinRastroDelNavegador(pdf);
+    }
+
+    @Test
+    @DisplayName("C3 · si lo que devuelve Gotenberg no se puede abrir, la conversión falla, y devuelve su turno")
+    void sinSellarNoSeEntrega() {
+        GotenbergPdfConverter conversor = new GotenbergPdfConverter(url(), 1, Duration.ofMillis(500));
+
+        assertThatThrownBy(() -> conversor.convert(conMetas("Empresa")))
+                .isInstanceOf(PdfConverterUnavailableException.class).hasCauseInstanceOf(IOException.class);
+        assertThatThrownBy(() -> conversor.convert(conMetas("Empresa"), "<p>pie</p>", 0.5))
+                .isInstanceOf(PdfConverterUnavailableException.class).hasCauseInstanceOf(IOException.class);
+        // El turno se devolvió: la siguiente no espera a darse por no atendida.
+        assertThat(conversor.convert("<p>hola</p>")).isEqualTo(PDF);
+        assertThat(atendidas).hasValue(3);
     }
 
     @Nested
@@ -231,34 +277,30 @@ class GotenbergPdfConverterTest {
             return new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000));
         }
 
-        private static PDDocumentInformation propiedades(byte[] pdf) {
-            try (PDDocument documento = Loader.loadPDF(pdf)) {
-                return documento.getDocumentInformation();
-            } catch (IOException ilegible) {
-                throw new UncheckedIOException(ilegible);
-            }
-        }
-
         @Test
         @DisplayName("con autor: Autor, Creador y Productor, y el Título de la página")
         void conAutor() {
-            PDDocumentInformation info =
-                    propiedades(conversor().convert(conMetas("Compañía «Ñandú» &amp; Hijos &quot;S.A.S.&quot;")));
+            byte[] pdf = conversor().convert(conMetas("Compañía «Ñandú» &amp; Hijos &quot;S.A.S.&quot;"));
+            PDDocumentInformation info = propiedades(pdf);
 
             assertThat(info.getAuthor()).isEqualTo("Compañía «Ñandú» & Hijos \"S.A.S.\"");
             assertThat(info.getCreator()).isEqualTo("MalphasOS 9.8.7");
             assertThat(info.getProducer()).isEqualTo("MalphasOS (Chromium)");
             assertThat(info.getTitle()).isEqualTo("Informe técnico N.º 1DC6F5");
+            assertThat(info.getCreationDate()).isNotNull();
+            sinRastroDelNavegador(pdf);
         }
 
         @Test
         @DisplayName("sin autor, el PDF no dice «Autor», ni siquiera vacío")
         void sinAutor() {
-            PDDocumentInformation info = propiedades(conversor().convert(conMetas(null)));
+            byte[] pdf = conversor().convert(conMetas(null));
+            PDDocumentInformation info = propiedades(pdf);
 
-            assertThat(info.getAuthor()).isNull();
+            assertThat(info.getCOSObject().containsKey(org.apache.pdfbox.cos.COSName.AUTHOR)).isFalse();
             assertThat(info.getCreator()).isEqualTo("MalphasOS 9.8.7");
             assertThat(info.getProducer()).isEqualTo("MalphasOS (Chromium)");
+            sinRastroDelNavegador(pdf);
         }
 
         @Test
@@ -278,12 +320,38 @@ class GotenbergPdfConverterTest {
         void conPie() {
             String pie = "<html><head><meta name=\"generator\" content=\"OTRO\" /></head><body>"
                     + "<span class=\"pageNumber\"></span></body></html>";
-            PDDocumentInformation info = propiedades(conversor().convert(conMetas("Empresa de Ejemplo"), pie, 0.5));
+            byte[] pdf = conversor().convert(conMetas("Empresa de Ejemplo"), pie, 0.5);
+            PDDocumentInformation info = propiedades(pdf);
 
             assertThat(info.getAuthor()).isEqualTo("Empresa de Ejemplo");
             assertThat(info.getCreator()).isEqualTo("MalphasOS 9.8.7");
             assertThat(info.getProducer()).isEqualTo("MalphasOS (Chromium)");
             assertThat(info.getTitle()).isEqualTo("Informe técnico N.º 1DC6F5");
+            sinRastroDelNavegador(pdf);
+        }
+
+        @Test
+        @DisplayName("con el cierre al pie, que convierte varias veces y mide cada PDF ya sellado, también")
+        void conElCierreAlPie() {
+            java.util.concurrent.atomic.AtomicInteger vueltas = new java.util.concurrent.atomic.AtomicInteger();
+            byte[] pdf = conversor().convertWithClosingAtBottom(bajada -> {
+                vueltas.incrementAndGet();
+                return "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\" /><title>Con cierre</title>"
+                        + "<meta name=\"author\" content=\"Empresa de Ejemplo\" />"
+                        + "<meta name=\"generator\" content=\"MalphasOS 9.8.7\" />"
+                        + "<style>@page{size:letter;margin:0}body{margin:0;font:12px sans-serif}</style></head>"
+                        + "<body><p>Lo de arriba</p><div style=\"height:" + bajada + "px\"></div><p>FIRMAS</p>"
+                        + "</body></html>";
+            }, new ClosingAtBottom.Spec("FIRMAS", 700, 792));
+
+            assertThat(vueltas).as("más de una conversión").hasValueGreaterThan(1);
+            assertThat(ClosingAtBottom.posicion(pdf, new ClosingAtBottom.Spec("FIRMAS", 700, 792)).orElseThrow()
+                    .base()).isCloseTo(700, org.assertj.core.api.Assertions.within(ClosingAtBottom.YA_ESTA));
+            PDDocumentInformation info = propiedades(pdf);
+            assertThat(info.getAuthor()).isEqualTo("Empresa de Ejemplo");
+            assertThat(info.getCreator()).isEqualTo("MalphasOS 9.8.7");
+            assertThat(info.getTitle()).isEqualTo("Con cierre");
+            sinRastroDelNavegador(pdf);
         }
     }
 }

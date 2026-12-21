@@ -275,8 +275,9 @@ class StoredReportPdfAdapterTest {
      * otra vez el 2026-12-20, cuando el pie ganó la marca «Powered by MalphasOS 9.8.7» (la versión de las pruebas): era
      * {@code f2f48665…a930621b}. Y otra ese mismo día, cuando la cabeza ganó las dos {@code <meta>} de las propiedades
      * del PDF: era {@code fb1b1287…2b2f026c}. Y otra en la segunda vuelta de ese día, cuando la marca pasó a 20 px y
-     * la caja del centro del pie a cuerpo cero: era {@code b926af32…0044a3cdea}.
+     * la caja del centro del pie a cuerpo cero: era {@code b926af32…0044a3cdea}; y cuando el comentario de las
+     * {@code <meta>} dejó de decir que las propiedades van a Gotenberg: era {@code 9cba0ca6…14aca2f6f}.
      */
     private static final String HUELLA_DEL_INFORME_FIJO =
-            "9cba0ca60cf01655783f21702e0dd7804f93c5bc65b490fa3268b9514aca2f6f";
+            "c5d3027af652ba9772dd67e3b27d8f87735f53b95be06673077c11c6fa16770e";
 }
