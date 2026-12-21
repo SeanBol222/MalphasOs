@@ -133,6 +133,10 @@ class GotenbergLifeSheetPdfAdapterTest {
             assertThat(codigo.hasta()).isLessThan(marca.desde());
             assertThat(marca.hasta()).isLessThan(numero.desde());
             assertThat(marca.lineas()).isEqualTo(1);
+            // La marca centrada en vertical como el número: «Powered by» queda 0,5 px por debajo de «Página»
+            // (medido el 2026-12-20).
+            assertThat(marca.base()).as("la página %d, la línea de base de la marca", pagina)
+                    .isCloseTo(numero.base(), org.assertj.core.api.Assertions.within(2.0));
         }
     }
 

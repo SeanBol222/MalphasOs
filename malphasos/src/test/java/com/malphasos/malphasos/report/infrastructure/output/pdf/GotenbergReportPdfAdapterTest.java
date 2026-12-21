@@ -359,6 +359,12 @@ class GotenbergReportPdfAdapterTest {
                 assertThat(LetrasDelPdf.veces(pdf, pagina, "Powered by MalphasOS 9.8.7")).as("la página %d", pagina)
                         .isEqualTo(1);
                 assertThat(LetrasDelPdf.veces(pdf, pagina, "Página " + pagina + " de 4")).isEqualTo(1);
+                // A2/A3 · la marca centrada en vertical como el número: «Powered by» queda 1,5 px por encima de
+                // «Página» (medido el 2026-12-20); con la caja arriba, 6,5.
+                assertThat(LetrasDelPdf.caja(pdf, pagina, "Powered by MalphasOS 9.8.7").orElseThrow().base())
+                        .as("la página %d, la línea de base de la marca", pagina)
+                        .isCloseTo(LetrasDelPdf.caja(pdf, pagina, "Página " + pagina + " de 4").orElseThrow().base(),
+                                within(2.0));
             }
         }
 

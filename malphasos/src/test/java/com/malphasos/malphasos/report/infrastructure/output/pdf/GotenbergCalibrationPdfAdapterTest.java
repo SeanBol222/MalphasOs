@@ -203,6 +203,10 @@ class GotenbergCalibrationPdfAdapterTest {
                         "Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000").orElseThrow();
                 assertThat(direccion.hasta()).isLessThan(marca.desde());
                 assertThat(marca.hasta()).isLessThan(numero.desde());
+                // A2/A3 · la marca centrada en vertical como el número: «Powered by» queda 1,5 px por encima de
+                // «Página» (medido el 2026-12-20); con la caja arriba, 6,5.
+                assertThat(marca.base()).as("la hoja %d, la línea de base de la marca", pagina)
+                        .isCloseTo(numero.base(), within(2.0));
             }
         }
     }
