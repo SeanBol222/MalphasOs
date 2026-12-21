@@ -7,6 +7,8 @@ estado: estable
 updated: 2026-12-18
 ---
 
+> **Desactualizada en parte desde el 2026-12-21** (el pie de los informes pasó a tres cajas de ancho fijo con la marca «Powered by MalphasOS <versión>» a la derecha, y el PDF lleva Autor, Creador y Productor propios, escritos por el servidor, unión `c98d5134`): lo vigente está en el código y en el artifact de arquitectura.
+
 # Reportes de servicio — el módulo completo
 
 **Estado**: las **cuatro tandas** construidas y mergeadas el **2026-09-27** —`12964cba`, `d5f12304`, `e3889b67`, `ac0233b9`—. El módulo se usa de extremo a extremo desde el API.

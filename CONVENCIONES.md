@@ -40,7 +40,7 @@ del camino de uno al otro. Punto de entrada: `SecondBrain/index.md` y `SecondBra
 - `wiki/malphasos/decisiones-tecnicas-malphasos.md` — toda decisión tomada, con quién, cuándo y por qué.
 - `wiki/malphasos/modelo-de-permisos.md` — quién puede hacer qué, y por qué se decide en un solo sitio.
 - `wiki/base-de-datos/esquema-bd-malphasos.md` — **el esquema de hoy con diagramas** y la historia de cada migración. Hoy: **45** tablas, **66** foráneas (ninguna compuesta), **88** `CHECK`, **13** índices únicos parciales y **78** migraciones, recontados con `information_schema`, `pg_constraint` y `pg_indexes` sobre la base de desarrollo con `V78` aplicada (2026-12-20). Lleva el guion `verificar-esquema.py`, que exige que cada columna dibujada exista.
-- `wiki/patrones-reutilizables/deuda-tecnica-y-riesgos.md` — **68** defectos conocidos del original y **174** filas de deuda propia, **111 abiertas**, contadas con la receta que la propia nota lleva dentro el 2026-12-20. La cifra cuenta lo registrado: una fila resuelta se tacha y se queda, porque su porqué sigue valiendo. **Consultar antes de tocar cualquier pieza.**
+- `wiki/patrones-reutilizables/deuda-tecnica-y-riesgos.md` — **68** defectos conocidos del original y **183** filas de deuda propia, **120 abiertas**, contadas con la receta que la propia nota lleva dentro el 2026-12-21. La cifra cuenta lo registrado: una fila resuelta se tacha y se queda, porque su porqué sigue valiendo. **Consultar antes de tocar cualquier pieza.**
 - `wiki/malphasos/checklist-reutilizacion.md` — el registro **cerrado** de la migración; no es una lista de pendientes.
 - `wiki/malphasos/migracion-*-hallazgos.md` — qué apareció al migrar cada módulo.
 - `wiki/arquitectura/evolucion-arquitectonica-crud-a-cqrs.md` — Generación 1 (CRUD anémico, no replicar) contra Generación 2 (agregados y eventos, el patrón a seguir).
@@ -50,7 +50,7 @@ del camino de uno al otro. Punto de entrada: `SecondBrain/index.md` y `SecondBra
 | Módulo | Qué es y qué reglas impone hoy |
 |---|---|
 | `bootstrap` | Configuración, seguridad, OpenAPI y excepciones. `ApiAuthority`: el vocabulario de **26** autoridades y su expansión **en dos escalones** (super usuario y administrador), en un solo sitio. `equipment-certificate.write` es solo de administradores y no cuida la U: `equipment.write` sigue declarando incertidumbres. El catálogo metrológico se sirve con `equipment.read`. El bean `Clock` en `app.time-zone` (`America/Bogota`) sella el cierre de un reporte, la firma de quien recibe y la aprobación de la orden en hora de la empresa; los compose llevan `TZ: America/Bogota`. `SaneDecimal` rechaza escalas fuera de ±18 antes de calcular. Ver [[modelo-de-permisos]] |
-| `shared/domain` | Contrato de eventos de dominio y despachador en proceso; el cierre de un reporte tiene consumidor (`ReportPdfOnFinishListener`, que guarda su PDF). Y el almacén de imágenes por huella (`shared/domain/image`), común a `report`, `company`, `person` y `equipment` |
+| `shared/domain` | Contrato de eventos de dominio y despachador en proceso; el cierre de un reporte tiene consumidor (`ReportPdfOnFinishListener`, que guarda su PDF). Y el almacén de imágenes por huella (`shared/domain/image`), común a `report`, `company`, `person` y `equipment`. Cada PDF de los cinco documentos lleva «Powered by MalphasOS <versión>» en cada página y las propiedades Autor (la empresa), Creador y Productor, que el servidor escribe con PDFBox (`PoweredByMark`, `PdfMetadata`, en `shared/infrastructure/output/pdf`); la versión sale de `app.version` (`pom.xml`), **el servidor no arranca si no es `N.N.N`**, y un PDF que no puede sellarse falla en vez de salir sin sellar |
 | `person` | Generación 1, por decisión. Publica `PersonCommunicationPort`; sincroniza con Keycloak al editar, al dar de baja y al cambiar el tipo (`syncGroup`). Da cuenta a una ficha sin ella, que toma el identificador de Keycloak (`V56`). El correo de la cuenta se marca y se sincroniza antes de guardar (`V40`). La contraseña temporal la genera el sistema (`TemporaryPasswordGenerator`): al restablecer, en «Dar acceso» y en las altas, sin `password` en el cuerpo y con `Cache-Control: no-store`; restablecer cierra las sesiones de la cuenta, y si no puede, falla entero. Ver [[modelo-de-permisos]] |
 | `location` | Completo: esquema, dominio, aplicación, persistencia y REST. `V7` siembra 249 países y 1.350 ciudades, que ninguna pantalla crea. A `ciudad` le falta un nivel de división administrativa: 64 municipios colombianos repiten nombre y `UQ_ciudad_nombre_por_pais` los impide. Ver [[dominio-ubicacion]] |
 | `client` | Cuatro agregados. Aloja el **filtrado por dueño de todo el sistema** (`ReadScopeResolver`, `ClientOwnershipPort`) y publica `ClientSupervisorPort`, `ServiceAreaLocationPort` y `ClientDocumentContactsPort`. Sigla por cliente (`V19`). La gente del cliente es su **supervisor**, con cargo y cuenta (`V53`). En los documentos salen los dos teléfonos y los dos correos que escoge un administrador (`V76`, `client.write`); sin elección, los dos primeros vigentes. Un área con equipos activos no se cierra (409 `ERR_CLIENT_012`, dato de `ServiceAreaEquipmentPort`, que implementa `equipment`); la sede no tiene esa regla. Ver [[filtrado-por-dueno]] |
@@ -71,7 +71,7 @@ del frontend y del tema de Keycloak, etiquetada `v2.0.0` sobre el merge `c3b2194
 día; `CHANGELOG.md` dice qué trajo cada una. La 2.0.0 trajo `V66` a `V78`, toda
 la calibración hasta su PDF (con los informes de balanzas y termometría), los patrones de una orden, la ronda
 única de arreglos del 2026-12-17 al 19, y el PDF del certificado de un patrón con su lectura con IA y la
-conversión de la U. Las dos rondas completas de mutaciones están hechas (2026-12-17 y 2026-12-20, 3054
+conversión de la U. **Después de la 2.0.0 entró a `main` la marca «Powered by MalphasOS» en los PDF (merge `c98d5134`, 2026-12-21) sin subir el número**: `pom.xml` sigue en 2.0.0 y los PDF dicen «2.0.0»; el número siguiente, el `CHANGELOG.md` y la etiqueta los decide el usuario. Las dos rondas completas de mutaciones están hechas (2026-12-17 y 2026-12-20, 3054
 mutaciones, ningún defecto que cambie un dato; las ramas de QA son solo pruebas). **El servidor en línea
 está en la 2.0.0 desde el 2026-12-20**, instalada desde cero por el usuario (no se actualizó desde la 1.6.0),
 con la carga real aplicada: 108 clientes, 3032 equipos de cliente, 2809 órdenes y 7526 reportes, cuentas que él
@@ -81,12 +81,10 @@ usuario a mano el 2026-12-20; ninguna prueba las cubre. Producción: ver `DESPLI
 
 **Ramas**: este archivo no las sigue; lo que queda fuera de `main` lo dice `git branch --no-merged main`.
 
-**Pruebas**: servidor **4031** elementos `<testcase` en 333 XML de Surefire, cero fallos en el orden por
-defecto y en el alfabético inverso, medidos por `qa-tester` el 2026-12-20 sobre `e87589b7`; frontend
+**Pruebas**: servidor **4157** elementos `<testcase` en 338 XML de Surefire, cero fallos en el orden por
+defecto y en el alfabético inverso, medidos por `qa-tester` sobre `d1311869`, la punta que se unió con el merge `c98d5134` (su `malphasos/` es idéntico al del merge); frontend
 **2677** pruebas en 116 archivos, cero fallos, medidas por `qa-tester` sobre `a4c0bb75`, con `ng build` sin
-avisos y los 8 `npm run contrato:*` sin diferencia. Nadie corrió la suite del servidor sobre el árbol
-combinado final; desde `e87589b7` lo único que cambió dentro de `malphasos/` es el número de versión de
-`pom.xml` (`25df1715`). El servidor se construye con
+avisos y los 8 `npm run contrato:*` sin diferencia; `malphasos-frontend/` no cambió desde esa medición. El servidor se construye con
 `JAVA_HOME=/usr/lib/jvm/java-21-openjdk`: el Java por defecto de la máquina rompe Lombok.
 
 **Requisitos**: de los 31 funcionales de la ERS hay **24** implementados, y de los 23 no funcionales,

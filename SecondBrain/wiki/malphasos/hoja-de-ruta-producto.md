@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Hoja de ruta del producto
@@ -984,6 +984,17 @@ Entraron **dos merges**: `9bf63ed7` (`fix/accuracy-table-screen-reader`, cinco c
 **Medido por la sesión principal ese día** (no por QA ni por esta pasada): el paquete de carga real (fuera de git) no necesitó regenerarse, porque el formato de `contracts/carga/` no cambia desde el 2026-12-14. Con el servidor de `main` de ese día (merge `612ad1ac`, `V78`) sobre una base vacía desechable (Testcontainers, en un worktree temporal sin versionar): 0 errores contra el esquema JSON; validación 200 sin errores y con 1 aviso; aplicación entera en 74 s; después 108 clientes, 3032 equipos de cliente, 2809 órdenes, 7526 reportes y 157 personas; 3032 de 3032 hojas de vida y 7526 de 7526 reportes compuestos a HTML (no convertidos a PDF), sin fallos. **Una cosa que saber**: validar el mismo paquete sobre una base que ya lo tiene da `valida=false` con 998 errores (890 de equipos sin serie cuyo cliente ya está, de los 890 sin serie que trae el paquete, y 108 de «parece que este historial ya se cargó»); es la regla que impide cargar dos veces, no un defecto del paquete, pero así se lo pareció al usuario. Fila abierta en [[deuda-tecnica-y-riesgos]].
 
 **Qué queda, y es del usuario** (nunca de una sesión): poner la clave de la API si quiere la lectura con IA (`.env.prod.example` no la lista; se añade a mano), subir a mano los PDF de los certificados de los patrones, dar cuenta a las personas cargadas («Dar acceso»), y las recomendaciones de endurecimiento del despliegue, que siguen sin aplicar. Ver [[decisiones-tecnicas-malphasos]].
+
+## «Powered by MalphasOS» en los PDF: hecho, sin versión nueva (2026-12-21, mergeado por `c98d5134`)
+
+**Hecho, pedido por el usuario**: los cinco PDF (informe técnico, informe de calibración, hoja de vida, resumen y cronograma de la orden) llevan abajo a la derecha de cada página «Powered by MalphasOS <versión>» y, en sus propiedades, Autor (la empresa que presta el servicio), Creador y Productor, escritas por el servidor con PDFBox. Sin migración, sin cambio del API y sin cambio en el frontend. Decisiones U1 a U7, A1 a A10 y C1 a C10, y las cifras de QA, en [[decisiones-tecnicas-malphasos]]; las nueve filas que deja, en [[deuda-tecnica-y-riesgos]].
+
+**Qué queda, y es del usuario**:
+
+- **La versión.** `pom.xml` sigue diciendo 2.0.0, así que los PDF dicen «2.0.0»; el número siguiente, el `CHANGELOG.md` y la etiqueta los decide él. El servidor en línea sigue en la 2.0.0 sin esta marca.
+- **Imprimir una hoja y mirar si su impresora recorta la marca**, que queda a unos 2 mm del borde del papel.
+- **Saber que, al desplegar esta versión y cada una de las siguientes, todos los informes guardados se vuelven a convertir la primera vez que alguien los pida**, y que un informe viejo muestra la versión de hoy (U5, elegido por él).
+- **La ronda completa de mutaciones antes de la versión** cubre lo que esta no mutó: el corte a 200 caracteres, los textos exactos de `texto()` y `creador()`, el `gap` y el `alt` del pie de la hoja de vida, el `text-align` de cada caja y el valor de «Productor».
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 
