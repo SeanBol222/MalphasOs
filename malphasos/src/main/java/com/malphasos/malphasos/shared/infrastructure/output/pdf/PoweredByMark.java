@@ -27,8 +27,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class PoweredByMark {
 
-    /** El alto de la marca, en píxeles CSS: cabe en el pie más bajo, el de 28 px de los documentos apaisados. */
-    public static final int ALTO = 16;
+    /**
+     * El alto de la marca, en píxeles CSS: cabe en el pie más bajo, el de 28 px de los documentos apaisados. Es 20 y no
+     * 16 (2026-12-20, segunda vuelta): a 16 px los ascendentes de la «l» y la «h» se recortaban un cuarto de píxel, y
+     * con 20 la línea de base, en {@code y = 14}, cae 4 px bajo el centro, que es la de un texto de 11 px o de 9 pt
+     * centrado en el mismo renglón.
+     */
+    public static final int ALTO = 20;
 
     private static final Pattern VERSION = Pattern.compile("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}");
 
@@ -67,7 +72,7 @@ public class PoweredByMark {
                 + ancho + " " + ALTO + "'>"
                 + "<style>@font-face{font-family:'M';font-weight:100 900;src:url(" + PdfFonts.LATINA
                 + ") format('woff2-variations')}</style>"
-                + "<text x='" + ancho + "' y='12.5' text-anchor='end' font-family='M'>"
+                + "<text x='" + ancho + "' y='14' text-anchor='end' font-family='M'>"
                 + "<tspan font-size='11' fill='#605d5d'>Powered by</tspan>"
                 + "<tspan dx='5' font-size='17.7' font-weight='700' letter-spacing='-0.177' fill='#201e1d'>Malphas</tspan>"
                 + "<tspan font-size='17.7' font-weight='700' letter-spacing='-0.177' fill='#ec3013'>OS</tspan>"

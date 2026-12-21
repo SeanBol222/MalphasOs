@@ -185,7 +185,7 @@ class LifeSheetHtmlRendererTest {
         assertThat(marca.attr("src")).isEqualTo(MARCA.dataUri());
         assertThat(marca.attr("alt")).isEmpty();
         assertThat(marca.hasAttr("alt")).isTrue();
-        assertThat(marca.attr("height")).isEqualTo("16");
+        assertThat(marca.attr("height")).isEqualTo("20");
         assertThat(derecha.child(1).text()).isEqualTo("Página de");
         assertThat(derecha.child(1).select(".pageNumber, .totalPages")).hasSize(2);
         // Una sola vez: el pie se repite en cada página.
@@ -194,7 +194,8 @@ class LifeSheetHtmlRendererTest {
         String css = pie.select("style").html().replaceAll("\\s+", " ");
         assertThat(css).contains(".pie { display: flex; justify-content: space-between; align-items: center;")
                 .contains(".pie__derecha { display: flex; align-items: center; gap: 20px; }")
-                .contains(".pie__derecha img { display: block; height: 16px; }");
+                // C6 · 20 px con -2 px arriba y abajo: la fila sigue de 16 px y la línea del pie no se mueve.
+                .contains(".pie__derecha img { display: block; height: 20px; margin: -2px 0; }");
     }
 
     @Test

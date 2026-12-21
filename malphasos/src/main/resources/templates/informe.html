@@ -46,6 +46,11 @@
         una se centre en vertical por su cuenta: sin anchos, Chromium le quita sitio a la izquierda y la
         dirección se parte. Se solapan a propósito, y la línea de arriba se pinta dos veces del mismo color.
         El alto del margen no cambia: la paginación y ClosingAtBottom dependen de él.
+
+        La caja del centro va con cuerpo cero (segunda vuelta, 2026-12-20): la marca es una imagen en línea y se
+        asentaba en la línea de base de un renglón de 16 px, 1,5 px por encima de «Página». Con cuerpo cero el
+        renglón mide lo que la imagen, y las tres líneas de base coinciden. No lleva vertical-align: Chromium
+        ya centra la caja, y la imagen de cada página sale idéntica con y sin él.
       */
       @page {
         size: letter;
@@ -67,7 +72,7 @@
           width: 520px;
           text-align: right;
           border-top: 1px solid #d7d3d3;
-          vertical-align: middle;
+          font-size: 0;
           content: url('[(${marca.dataUri})]');
         }
 

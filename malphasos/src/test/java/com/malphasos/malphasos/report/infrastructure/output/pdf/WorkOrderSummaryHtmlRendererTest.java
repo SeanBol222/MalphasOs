@@ -152,7 +152,9 @@ class WorkOrderSummaryHtmlRendererTest {
         assertThat(CajasDelMargen.caja(html, "bottom-right"))
                 .containsEntry("content", "url('" + MARCA.dataUri() + "')")
                 .containsEntry("padding-right", "48px")
-                .containsEntry("vertical-align", "middle");
+                // C7 · Chromium ya centra la caja; C8 · sin cuerpo cero, porque no hay número con el que alinear.
+                .doesNotContainKey("vertical-align")
+                .doesNotContainKey("font-size");
         // En el @page general: el de la primera página solo cambia el margen y no la tapa.
         assertThat(CajasDelMargen.caja(html, ":first", "bottom-right")).isEmpty();
         assertThat(CajasDelMargen.paginas(html, ":first")).singleElement().asString()

@@ -120,9 +120,10 @@ class PoweredByMarkTest {
 
             assertThat(raiz.getLocalName()).isEqualTo("svg");
             assertThat(raiz.getAttribute("width")).isEqualTo(String.valueOf(marca.ancho()));
-            assertThat(raiz.getAttribute("height")).isEqualTo("16");
-            assertThat(raiz.getAttribute("viewBox")).isEqualTo("0 0 " + marca.ancho() + " 16");
-            assertThat(PoweredByMark.ALTO).isEqualTo(16);
+            // C4 · 20 px de alto: a 16 los ascendentes de la «l» y la «h» se recortaban.
+            assertThat(raiz.getAttribute("height")).isEqualTo("20");
+            assertThat(raiz.getAttribute("viewBox")).isEqualTo("0 0 " + marca.ancho() + " 20");
+            assertThat(PoweredByMark.ALTO).isEqualTo(20);
             // La fuente en base64 no tiene puntos: la versión solo puede estar en su tspan.
             assertThat(svg(marca).split("12\\.10\\.3", -1)).hasSize(2);
         }
@@ -135,7 +136,8 @@ class PoweredByMarkTest {
 
             assertThat(texto.getAttribute("text-anchor")).isEqualTo("end");
             assertThat(texto.getAttribute("x")).isEqualTo(String.valueOf(marca.ancho()));
-            assertThat(texto.getAttribute("y")).isEqualTo("12.5");
+            // C4 · la línea de base 4 px bajo el centro: la de un texto de 11 px centrado en el renglón.
+            assertThat(texto.getAttribute("y")).isEqualTo("14");
             assertThat(texto.getAttribute("font-family")).isEqualTo("M");
             // Ningún blanco entre los tspan: Chromium lo pintaría como un espacio.
             NodeList hijos = texto.getChildNodes();

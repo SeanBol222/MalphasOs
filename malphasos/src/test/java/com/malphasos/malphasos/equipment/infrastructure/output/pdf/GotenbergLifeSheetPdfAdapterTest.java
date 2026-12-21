@@ -11,7 +11,9 @@ import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConv
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.LetrasDelPdf;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.RayasDelPdf;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,6 +44,9 @@ class GotenbergLifeSheetPdfAdapterTest {
     private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergLifeSheetPdfAdapter adaptador;
+
+    /** R15 · la línea de arriba del pie, en px desde arriba de la página: donde estaba en main (2026-12-20). */
+    private static final double LINEA_DEL_PIE = 1011.0;
 
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
@@ -133,10 +138,32 @@ class GotenbergLifeSheetPdfAdapterTest {
             assertThat(codigo.hasta()).isLessThan(marca.desde());
             assertThat(marca.hasta()).isLessThan(numero.desde());
             assertThat(marca.lineas()).isEqualTo(1);
-            // La marca centrada en vertical como el número: «Powered by» queda 0,5 px por debajo de «Página»
-            // (medido el 2026-12-20).
+            // R14 · las tres en la misma línea de base: 1032,00 (medido el 2026-12-20, segunda vuelta). Con la
+            // marca de 16 px, «Powered by» quedaba 0,5 px por debajo de «Página».
             assertThat(marca.base()).as("la página %d, la línea de base de la marca", pagina)
-                    .isCloseTo(numero.base(), org.assertj.core.api.Assertions.within(2.0));
+                    .isCloseTo(numero.base(), org.assertj.core.api.Assertions.within(0.25));
+            assertThat(codigo.base()).as("la página %d, la línea de base del código", pagina)
+                    .isCloseTo(numero.base(), org.assertj.core.api.Assertions.within(0.25));
+        }
+    }
+
+    @Test
+    @DisplayName("R15 · la marca de 20 px no mueve la línea de arriba del pie: sigue a 1011 px en cada página")
+    void laLineaDelPieNoSeMueve() {
+        for (UnaHojaDeVida hoja : List.of(new UnaHojaDeVida(), new UnaHojaDeVida().conPasos(9).conServicios(40))) {
+            byte[] pdf = adaptador.render(hoja.impresa());
+            int paginas = LetrasDelPdf.paginas(pdf);
+
+            for (int pagina = 1; pagina <= paginas; pagina++) {
+                // La raya de 48 a 768 px más baja de la página es el borde de arriba del pie: las del cuerpo
+                // quedan por encima del margen, que empieza en 1008. Medida en main con la marca de 16 px:
+                // 1011,0. Sin el margen de -2 px de la imagen, la fila crece y la línea sube a 1007.
+                double linea = RayasDelPdf.de(pdf, pagina, 700).stream()
+                        .filter(raya -> raya.desde() < 49 && raya.hasta() > 767)
+                        .mapToDouble(RayasDelPdf.Raya::arriba).max().orElseThrow();
+                assertThat(linea).as("la página %d de %d, la línea de arriba del pie", pagina, paginas)
+                        .isCloseTo(LINEA_DEL_PIE, org.assertj.core.api.Assertions.within(0.25));
+            }
         }
     }
 

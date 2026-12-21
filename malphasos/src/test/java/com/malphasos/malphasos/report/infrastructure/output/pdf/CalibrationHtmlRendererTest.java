@@ -295,7 +295,10 @@ class CalibrationHtmlRendererTest {
         assertThat(CajasDelMargen.caja(html, "bottom-center"))
                 .containsEntry("content", "url('" + MARCA.dataUri() + "')")
                 .containsEntry("width", "520px")
-                .containsEntry("text-align", "right");
+                .containsEntry("text-align", "right")
+                // C5, C7 · cuerpo cero y sin vertical-align, como en el informe técnico.
+                .containsEntry("font-size", "0")
+                .doesNotContainKey("vertical-align");
         assertThat(html.split(Pattern.quote(MARCA.dataUri()), -1)).hasSize(2);
         // El pie de la calibración no queda vacío: la dirección y el teléfono, sin el código de formato.
         assertThat(CajasDelMargen.caja(html, "bottom-left"))

@@ -622,8 +622,11 @@ class ReportHtmlRendererTest {
             assertThat(centro).containsEntry("content", "url('" + MARCA.dataUri() + "')")
                     .containsEntry("width", "520px")
                     .containsEntry("text-align", "right")
-                    .containsEntry("vertical-align", "middle")
-                    .containsEntry("border-top", "1px solid #d7d3d3");
+                    // C5 · cuerpo cero: el renglón mide lo que la imagen y la marca cae en la línea de «Página».
+                    .containsEntry("font-size", "0")
+                    .containsEntry("border-top", "1px solid #d7d3d3")
+                    // C7 · Chromium ya centra la caja.
+                    .doesNotContainKey("vertical-align");
             // Una vez en el HTML: Chromium la repite en cada página por estar en el @page.
             assertThat(html.split(Pattern.quote(MARCA.dataUri()), -1)).hasSize(2);
             assertThat(CajasDelMargen.caja(html, "bottom-left").get("content")).doesNotContain("data:");

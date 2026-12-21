@@ -274,8 +274,9 @@ class StoredReportPdfAdapterTest {
      * Medida sobre el informe de {@link UnInforme} con sus lecturas, cerrado operativo, antes de la versión 4. Escrita
      * otra vez el 2026-12-20, cuando el pie ganó la marca «Powered by MalphasOS 9.8.7» (la versión de las pruebas): era
      * {@code f2f48665…a930621b}. Y otra ese mismo día, cuando la cabeza ganó las dos {@code <meta>} de las propiedades
-     * del PDF: era {@code fb1b1287…2b2f026c}.
+     * del PDF: era {@code fb1b1287…2b2f026c}. Y otra en la segunda vuelta de ese día, cuando la marca pasó a 20 px y
+     * la caja del centro del pie a cuerpo cero: era {@code b926af32…0044a3cdea}.
      */
     private static final String HUELLA_DEL_INFORME_FIJO =
-            "b926af32032c8ab5cd3a4fb70d570c0d0cbcdebeafd6c06840a60c0044a3cdea";
+            "9cba0ca60cf01655783f21702e0dd7804f93c5bc65b490fa3268b9514aca2f6f";
 }

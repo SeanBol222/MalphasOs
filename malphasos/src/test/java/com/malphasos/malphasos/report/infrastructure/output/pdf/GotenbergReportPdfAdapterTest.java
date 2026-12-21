@@ -359,12 +359,12 @@ class GotenbergReportPdfAdapterTest {
                 assertThat(LetrasDelPdf.veces(pdf, pagina, "Powered by MalphasOS 9.8.7")).as("la página %d", pagina)
                         .isEqualTo(1);
                 assertThat(LetrasDelPdf.veces(pdf, pagina, "Página " + pagina + " de 4")).isEqualTo(1);
-                // A2/A3 · la marca centrada en vertical como el número: «Powered by» queda 1,5 px por encima de
-                // «Página» (medido el 2026-12-20); con la caja arriba, 6,5.
+                // R14 · la marca en la línea de base de «Página»: 1046,00 las dos (medido el 2026-12-20, segunda
+                // vuelta). Sin el cuerpo cero de la caja del centro, la marca subía 1,5 px; con la caja arriba, 6,5.
                 assertThat(LetrasDelPdf.caja(pdf, pagina, "Powered by MalphasOS 9.8.7").orElseThrow().base())
                         .as("la página %d, la línea de base de la marca", pagina)
                         .isCloseTo(LetrasDelPdf.caja(pdf, pagina, "Página " + pagina + " de 4").orElseThrow().base(),
-                                within(2.0));
+                                within(0.25));
             }
         }
 
@@ -398,8 +398,9 @@ class GotenbergReportPdfAdapterTest {
             assertThat(direccion.lineas()).isEqualTo(1);
             assertThat(direccion.hasta()).isLessThan(dibujada.desde());
             assertThat(dibujada.hasta()).isLessThan(numero.desde());
-            // Las tres en la misma franja: la marca centrada en vertical como el texto de las otras dos.
-            assertThat(direccion.base()).isCloseTo(numero.base(), within(0.5));
+            // R14 · las tres en la misma línea de base, también con una versión de cinco cifras.
+            assertThat(direccion.base()).isCloseTo(numero.base(), within(0.25));
+            assertThat(dibujada.base()).isCloseTo(numero.base(), within(0.25));
         }
 
         @Test

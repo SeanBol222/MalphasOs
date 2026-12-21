@@ -38,7 +38,8 @@
 
         La marca «Powered by MalphasOS» con la versión (2026-12-20), abajo a la derecha de cada página, también
         de la primera: va en el @page general, y el :first solo cambia el margen. Un SVG que compone
-        PoweredByMark; mide 16 px y cabe en el margen de 28 px, que no cambia.
+        PoweredByMark; mide 20 px y cabe en el margen de 28 px, que no cambia. Sin cuerpo cero: aquí no hay
+        número con el que alinearla, y bajaría 2 px hacia el borde del papel.
       */
       @page {
         size: letter landscape;
@@ -46,7 +47,6 @@
 
         @bottom-right {
           padding-right: 48px;
-          vertical-align: middle;
           content: url('[(${marca.dataUri})]');
         }
       }
