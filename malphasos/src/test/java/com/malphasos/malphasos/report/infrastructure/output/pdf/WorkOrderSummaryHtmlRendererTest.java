@@ -6,6 +6,8 @@ import com.malphasos.malphasos.report.application.model.WorkOrderSummarySheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.WorkOrderSummaryComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaOrdenAtendida;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.time.LocalDate;
 import java.util.List;
 import org.jsoup.Jsoup;
@@ -20,8 +22,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 /** Lo que imprime el resumen de una orden (2026-10-31), leído en el HTML que Gotenberg convierte. */
 class WorkOrderSummaryHtmlRendererTest {
 
+    private static final PoweredByMark MARCA = new PoweredByMark("9.8.7");
+
     private static final WorkOrderSummaryHtmlRenderer RENDERER =
-            new WorkOrderSummaryHtmlRenderer(motor(), "https://malphasos.example/");
+            new WorkOrderSummaryHtmlRenderer(motor(), "https://malphasos.example/", MARCA);
     private static final DocumentImage LOGO =
             new DocumentImage(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1}, "image/png");
 
@@ -126,5 +130,36 @@ class WorkOrderSummaryHtmlRendererTest {
         assertThat(hoja.selectFirst("[data-firma-supervisor-nombre]").text()).isEqualTo("Luis Peña");
         assertThat(hoja.selectFirst("[data-firma-supervisor-detalle]").text())
                 .isEqualTo("Supervisor responsable · Ingeniero biomédico · Aprobó el 02 nov 2026");
+    }
+
+    /** El HTML tal cual, para leer su CSS: la marca va en una caja del margen del {@code @page}. */
+    private static String html(String empresa) {
+        return pintar(empresa, null).outerHtml();
+    }
+
+    @Test
+    @DisplayName("R5 · la marca «Powered by MalphasOS» va abajo a la derecha de cada página, también de la primera")
+    void laMarca() {
+        String html = html("Empresa de Prueba");
+
+        assertThat(CajasDelMargen.caja(html, "bottom-right"))
+                .containsEntry("content", "url('" + MARCA.dataUri() + "')")
+                .containsEntry("padding-right", "48px")
+                .containsEntry("vertical-align", "middle");
+        // En el @page general: el de la primera página solo cambia el margen y no la tapa.
+        assertThat(CajasDelMargen.caja(html, ":first", "bottom-right")).isEmpty();
+        assertThat(CajasDelMargen.paginas(html, ":first")).singleElement().asString()
+                .doesNotContain("@bottom").contains("margin: 0 0 28px;");
+        // A5 · el margen de abajo sigue en 28 px.
+        assertThat(CajasDelMargen.paginas(html, "")).singleElement().asString()
+                .contains("size: letter landscape;").contains("margin: 32px 0 28px;");
+        assertThat(html.split(java.util.regex.Pattern.quote(MARCA.dataUri()), -1)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("R5 · la marca está también sin empresa configurada")
+    void laMarcaSinEmpresa() {
+        assertThat(CajasDelMargen.caja(html(null), "bottom-right"))
+                .containsEntry("content", "url('" + MARCA.dataUri() + "')");
     }
 }

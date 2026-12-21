@@ -30,9 +30,20 @@
           U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
       }
 
+      /*
+        La marca «Powered by MalphasOS» con la versión (2026-12-20), abajo a la derecha de cada página, también
+        de la primera: va en el @page general, y el :first solo cambia el margen. Un SVG que compone
+        PoweredByMark; mide 16 px y cabe en el margen de 28 px, que no cambia.
+      */
       @page {
         size: letter landscape;
         margin: 32px 0 28px;
+
+        @bottom-right {
+          padding-right: 48px;
+          vertical-align: middle;
+          content: url('[(${marca.dataUri})]');
+        }
       }
       @page :first {
         margin: 0 0 28px;
