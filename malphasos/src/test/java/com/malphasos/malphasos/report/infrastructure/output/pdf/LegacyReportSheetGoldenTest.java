@@ -8,6 +8,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -29,10 +30,15 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  *
  * <p>El documento lleva los puntos en el orden en que salían de la base, que no es el de su valor, y una tercera
  * verificación por tomas, que antes de {@code V74} ya se congelaba sin cantidad.
+ *
+ * <p>El 2026-12-20 el archivo cambió solo en el {@code @page} de la cabeza: el pie de cada página ganó la marca
+ * «Powered by MalphasOS», con la versión de las pruebas, 9.8.7, y sus tres cajas de ancho fijo. El cuerpo, que es
+ * lo que esta prueba cuida, es byte a byte el de antes.
  */
 class LegacyReportSheetGoldenTest {
 
-    private static final ReportHtmlRenderer RENDERER = new ReportHtmlRenderer(motor(), "https://malphasos.example/");
+    private static final ReportHtmlRenderer RENDERER = new ReportHtmlRenderer(motor(), "https://malphasos.example/",
+            new PoweredByMark("9.8.7"));
 
     private static final UUID SATURACION = UUID.fromString("5a700000-0000-4000-8000-000000000001");
     private static final UUID PULSO = UUID.fromString("5a700000-0000-4000-8000-000000000002");

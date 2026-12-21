@@ -3,6 +3,7 @@ package com.malphasos.malphasos.report.infrastructure.output.pdf;
 import com.malphasos.malphasos.report.application.model.ReportSheet;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfFonts;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.QrSvg;
 import java.util.Locale;
 import java.util.Map;
@@ -41,9 +42,12 @@ public class ReportHtmlRenderer {
 
     private final ITemplateEngine plantillas;
     private final String frontend;
+    private final PoweredByMark marca;
 
-    public ReportHtmlRenderer(ITemplateEngine plantillas, @Value("${app.frontend-url}") String frontend) {
+    public ReportHtmlRenderer(ITemplateEngine plantillas, @Value("${app.frontend-url}") String frontend,
+            PoweredByMark marca) {
         this.plantillas = plantillas;
+        this.marca = marca;
         this.frontend = frontend.endsWith("/") ? frontend.substring(0, frontend.length() - 1) : frontend;
     }
 
@@ -56,6 +60,7 @@ public class ReportHtmlRenderer {
         Context contexto = new Context(Locale.forLanguageTag("es-CO"));
         contexto.setVariable("estiloDelCierre", ClosingAtBottom.estilo(bajadaDelCierre));
         contexto.setVariable("hoja", hoja);
+        contexto.setVariable("marca", marca);
         contexto.setVariable("qr", QrSvg.of(frontend + "/reportes/" + hoja.idReporte() + "/documento"));
         contexto.setVariable("lienzo", LIENZO);
         contexto.setVariable("svg", new Svg());

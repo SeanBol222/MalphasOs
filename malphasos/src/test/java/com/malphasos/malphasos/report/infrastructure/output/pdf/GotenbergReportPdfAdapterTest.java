@@ -8,19 +8,24 @@ import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavaila
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.LetrasDelPdf;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -58,8 +63,9 @@ class GotenbergReportPdfAdapterTest {
     }
 
     static PrintableReportRenderer renderizador() {
-        return new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173"),
-                new CalibrationHtmlRenderer(motor(), "http://localhost:5173"));
+        return new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173",
+                new PoweredByMark("9.8.7")),
+                new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7")));
     }
 
     @BeforeAll
@@ -293,4 +299,136 @@ class GotenbergReportPdfAdapterTest {
 
         assertThat(paginas(pdf)).isGreaterThan(2);
     }
+
+    @Nested
+    @DisplayName("La marca «Powered by MalphasOS» en el PDF (2026-12-20)")
+    class LaMarca {
+
+        /** Donde acaba la caja del centro del pie, en píxeles CSS: la hoja mide 816 y la derecha empieza en 668. */
+        private static final double FIN_DEL_CENTRO = 668;
+
+        /** Donde acaba lo que ocupa la dirección: su caja va de 0 a 458, con 48 de relleno a la izquierda. */
+        private static final double FIN_DE_LA_IZQUIERDA = 458;
+
+        private static GotenbergPdfConverter conversor() {
+            return new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000));
+        }
+
+        /** Una sola conversión, sin bajar las firmas: aquí solo importa el pie. */
+        private static byte[] convertir(UnInforme informe, PoweredByMark marca) {
+            return conversor().convert(new ReportHtmlRenderer(motor(), "http://localhost:5173", marca)
+                    .render(ReportSheetComposer.compose(informe.vista())));
+        }
+
+        /** El informe con la empresa sin código de formato: el pie de la izquierda es la dirección y el teléfono. */
+        private static UnInforme conDireccion(String direccion) {
+            UnInforme informe = new UnInforme();
+            ReportDocument.Empresa e = informe.empresa;
+            informe.empresa = new ReportDocument.Empresa(e.nombre(), e.nit(), direccion, "Bogotá", "300 000 0000",
+                    e.garantia(), e.aclaracion(), null, e.huellaDelLogo(), e.aclaracionCalibracion());
+            return informe;
+        }
+
+        /** Lo que sigue a la dirección en el pie de la izquierda: la ciudad y el teléfono. */
+        private static final String TRAS_LA_DIRECCION = ", Bogotá · 300 000 0000";
+
+        /** Una dirección inventada que deja el pie de la izquierda con esa cantidad de caracteres. */
+        private static String direccionPara(int caracteres) {
+            String larga = "Avenida Carrera 000 N.º 000 B 00 Sur, Oficina 000, Barrio de Ejemplo Largo, Torre 0,"
+                    + " Piso 00, Local 000, Bodega 00";
+
+            return larga.substring(0, caracteres - TRAS_LA_DIRECCION.length() - 1) + "0";
+        }
+
+        @Test
+        @DisplayName("R6 · una hoja: la marca sale una vez, como texto, con la versión que corre")
+        void unaHoja() {
+            byte[] pdf = adaptador.render(ReportSheetComposer.compose(new UnInforme().vista()));
+
+            assertThat(LetrasDelPdf.paginas(pdf)).isEqualTo(1);
+            assertThat(LetrasDelPdf.veces(pdf, 1, "Powered by MalphasOS 9.8.7")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("R6 · varias hojas, con la banda estrecha desde la segunda: una vez en cada página")
+        void variasHojas() {
+            byte[] pdf = adaptador.render(ReportSheetComposer.compose(conPasos(45).vista()));
+
+            assertThat(LetrasDelPdf.paginas(pdf)).isEqualTo(4);
+            for (int pagina = 1; pagina <= 4; pagina++) {
+                assertThat(LetrasDelPdf.veces(pdf, pagina, "Powered by MalphasOS 9.8.7")).as("la página %d", pagina)
+                        .isEqualTo(1);
+                assertThat(LetrasDelPdf.veces(pdf, pagina, "Página " + pagina + " de 4")).isEqualTo(1);
+            }
+        }
+
+        @ParameterizedTest(name = "«{0}»")
+        @ValueSource(strings = {"1.1.1", "8.8.8", "888.888.888", "2.1.0", "12.10.3", "999.999.999"})
+        @DisplayName("R3 · el ancho de la marca es una cota del real: «Powered» sale entero dentro de su imagen")
+        void enteraEnSuImagen(String version) {
+            PoweredByMark marca = new PoweredByMark(version);
+            byte[] pdf = convertir(new UnInforme(), marca);
+
+            LetrasDelPdf.Caja dibujada = LetrasDelPdf.caja(pdf, 1, marca.texto()).orElseThrow();
+            // La imagen va de FIN_DEL_CENTRO - ancho a FIN_DEL_CENTRO, y el texto anclado a su borde derecho: si el
+            // texto midiera más que la imagen, «Powered» empezaría antes que ella y Chromium lo recortaría.
+            assertThat(dibujada.hasta() - dibujada.desde()).isLessThanOrEqualTo(marca.ancho());
+            assertThat(dibujada.desde()).isGreaterThanOrEqualTo(FIN_DEL_CENTRO - marca.ancho());
+            assertThat(dibujada.hasta()).isLessThanOrEqualTo(FIN_DEL_CENTRO + 0.5);
+            assertThat(dibujada.lineas()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("R8 · una dirección de 67 caracteres va en una línea, y ni ella ni el número tocan la marca")
+        void direccionDeHoy() {
+            PoweredByMark marca = new PoweredByMark("12.10.3");
+            String izquierda = direccionPara(67) + TRAS_LA_DIRECCION;
+            assertThat(izquierda).hasSize(67);
+            byte[] pdf = convertir(conDireccion(direccionPara(67)), marca);
+
+            LetrasDelPdf.Caja direccion = LetrasDelPdf.caja(pdf, 1, izquierda).orElseThrow();
+            LetrasDelPdf.Caja dibujada = LetrasDelPdf.caja(pdf, 1, marca.texto()).orElseThrow();
+            LetrasDelPdf.Caja numero = LetrasDelPdf.caja(pdf, 1, "Página 1 de 1").orElseThrow();
+            assertThat(direccion.lineas()).isEqualTo(1);
+            assertThat(direccion.hasta()).isLessThan(dibujada.desde());
+            assertThat(dibujada.hasta()).isLessThan(numero.desde());
+            // Las tres en la misma franja: la marca centrada en vertical como el texto de las otras dos.
+            assertThat(direccion.base()).isCloseTo(numero.base(), within(0.5));
+        }
+
+        @Test
+        @DisplayName("R8 · una de 110 se parte en dos líneas dentro de sus 410 px y no toca la marca")
+        void direccionLarga() {
+            PoweredByMark marca = new PoweredByMark("12.10.3");
+            String izquierda = direccionPara(110) + TRAS_LA_DIRECCION;
+            assertThat(izquierda).hasSize(110);
+            byte[] pdf = convertir(conDireccion(direccionPara(110)), marca);
+
+            LetrasDelPdf.Caja direccion = LetrasDelPdf.caja(pdf, 1, izquierda).orElseThrow();
+            LetrasDelPdf.Caja dibujada = LetrasDelPdf.caja(pdf, 1, marca.texto()).orElseThrow();
+            assertThat(direccion.lineas()).isEqualTo(2);
+            assertThat(direccion.hasta()).isLessThanOrEqualTo(FIN_DE_LA_IZQUIERDA).isLessThan(dibujada.desde());
+            assertThat(LetrasDelPdf.veces(pdf, 1, marca.texto())).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("R8 · «Página 12 de 12», el número más ancho que sale, no toca la marca")
+        void numeroDeDosCifras() {
+            PoweredByMark marca = new PoweredByMark("12.10.3");
+            byte[] pdf = convertir(conPasos(NUMERO_DE_PASOS_PARA_DOS_CIFRAS), marca);
+            int paginas = LetrasDelPdf.paginas(pdf);
+            assertThat(paginas).isGreaterThanOrEqualTo(12);
+
+            for (int pagina = 1; pagina <= paginas; pagina++) {
+                LetrasDelPdf.Caja dibujada = LetrasDelPdf.caja(pdf, pagina, marca.texto()).orElseThrow();
+                LetrasDelPdf.Caja numero =
+                        LetrasDelPdf.caja(pdf, pagina, "Página " + pagina + " de " + paginas).orElseThrow();
+                assertThat(dibujada.hasta()).as("la página %d", pagina).isLessThan(numero.desde());
+                assertThat(numero.lineas()).isEqualTo(1);
+            }
+        }
+    }
+
+    /** Los pasos que llevan el informe a doce páginas o más: con 330 salían diez, medido el 2026-12-20. */
+    private static final int NUMERO_DE_PASOS_PARA_DOS_CIFRAS = 400;
 }

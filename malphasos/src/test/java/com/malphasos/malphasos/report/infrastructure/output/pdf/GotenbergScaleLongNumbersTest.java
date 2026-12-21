@@ -10,6 +10,7 @@ import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -143,10 +144,11 @@ class GotenbergScaleLongNumbersTest {
 
     @BeforeAll
     static void conectar() {
-        renderer = new CalibrationHtmlRenderer(motor(), "http://localhost:5173");
+        renderer = new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7"));
         conversor = new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000));
         adaptador = new GotenbergReportPdfAdapter(
-                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173"), renderer),
+                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173",
+                        new PoweredByMark("9.8.7")), renderer),
                 conversor);
     }
 
@@ -194,6 +196,9 @@ class GotenbergScaleLongNumbersTest {
         return donde;
     }
 
+    /** Donde empieza el pie, en puntos desde arriba: la carta mide 792 y el margen del pie, 30 px. */
+    private static final double INICIO_DEL_PIE = 11 * 72 - 30 * 0.75;
+
     /**
      * El ancho más pequeño, en píxeles CSS, de una cifra de las páginas de los parámetros —de la segunda a la
      * penúltima—, sin el pie. Las cifras de Archivo con {@code tabular-nums} son todas iguales, 6,82 a 12 px (medido en
@@ -206,11 +211,16 @@ class GotenbergScaleLongNumbersTest {
             PDFTextStripper texto = new PDFTextStripper() {
                 @Override
                 protected void writeString(String linea, List<TextPosition> letras) {
-                    // El pie lleva cifras proporcionales: no es de la tabla.
+                    // El pie lleva cifras proporcionales: no es de la tabla. Desde el 2026-12-20 lleva también la marca
+                    // «Powered by MalphasOS» con su versión, que el lector da en palabras sueltas: se deja fuera todo lo
+                    // que cae en el margen de abajo, el del pie.
                     if (linea.contains("Página")) {
                         return;
                     }
                     for (TextPosition letra : letras) {
+                        if (letra.getYDirAdj() > INICIO_DEL_PIE) {
+                            continue;
+                        }
                         if (Character.isDigit(letra.getUnicode().charAt(0))) {
                             menor[0] = Math.min(menor[0], letra.getWidthDirAdj() * 96 / 72);
                         }

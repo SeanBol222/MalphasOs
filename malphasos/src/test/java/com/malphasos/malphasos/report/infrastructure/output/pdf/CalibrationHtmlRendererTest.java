@@ -5,9 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.malphasos.malphasos.report.application.model.CalibrationSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
+import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
+import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.CajasDelMargen;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -26,8 +31,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  */
 class CalibrationHtmlRendererTest {
 
+    private static final PoweredByMark MARCA = new PoweredByMark("9.8.7");
+
     private static final CalibrationHtmlRenderer RENDERER =
-            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/");
+            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/", MARCA);
 
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
@@ -277,5 +284,59 @@ class CalibrationHtmlRendererTest {
                 base.aclaracion(), base.reproduccion(), base.firmas(), base.pie(), base.hojaDeVida());
 
         assertThat(texto(pintar(conAviso), "[data-obsoleto]")).isEqualTo("Hay que volver a enviarlas.");
+    }
+
+    @Test
+    @DisplayName("R5 · la marca «Powered by MalphasOS» va en la caja del centro del margen, una sola vez")
+    void laMarca() {
+        String html = RENDERER.render(hoja(UnaCalibracion.termohigrometro()));
+
+        assertThat(CajasDelMargen.caja(html, "bottom-center"))
+                .containsEntry("content", "url('" + MARCA.dataUri() + "')")
+                .containsEntry("width", "520px")
+                .containsEntry("text-align", "right");
+        assertThat(html.split(Pattern.quote(MARCA.dataUri()), -1)).hasSize(2);
+        // El pie de la calibración no queda vacío: la dirección y el teléfono, sin el código de formato.
+        assertThat(CajasDelMargen.caja(html, "bottom-left"))
+                .containsEntry("content", "'Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000'");
+    }
+
+    @Test
+    @DisplayName("A3 · el mismo @page que el informe técnico: las tres cajas iguales, salvo el texto de la izquierda")
+    void elMismoPieQueElTecnico() {
+        String calibracion = RENDERER.render(hoja(UnaCalibracion.termohigrometro()));
+        String tecnico = new ReportHtmlRenderer(motor(), "https://malphasos.example/", MARCA)
+                .render(ReportSheetComposer.compose(new UnInforme().vista()));
+
+        for (String caja : List.of("bottom-left", "bottom-center", "bottom-right")) {
+            Map<String, String> suya = new java.util.LinkedHashMap<>(CajasDelMargen.caja(calibracion, caja));
+            Map<String, String> delTecnico = new java.util.LinkedHashMap<>(CajasDelMargen.caja(tecnico, caja));
+            if (caja.equals("bottom-left")) {
+                assertThat(suya.remove("content")).isNotEqualTo(delTecnico.remove("content"));
+            }
+            assertThat(suya).as(caja).isNotEmpty().containsExactlyEntriesOf(delTecnico);
+        }
+        assertThat(CajasDelMargen.caja(calibracion, "bottom-left")).containsEntry("width", "410px");
+        assertThat(CajasDelMargen.caja(calibracion, "bottom-right")).containsEntry("width", "100px");
+        assertThat(CajasDelMargen.paginas(calibracion, "")).singleElement().asString()
+                .contains("size: letter;").contains("margin: 0 0 30px;");
+    }
+
+    @Test
+    @DisplayName("R5 · la marca está también en un borrador y con el pie vacío de una empresa sin configurar")
+    void laMarcaEnTodoInforme() {
+        CalibrationSheet base = hoja(UnaCalibracion.balanza());
+        CalibrationSheet sinEmpresa = new CalibrationSheet(base.borrador(), base.numero(), base.numeroOrden(),
+                null, null, base.lineaDelEquipo(), base.idReporte(), base.estado(), base.cliente(),
+                base.equipo(), base.ingreso(), base.metodo(), base.condiciones(), base.trazabilidad(),
+                base.notasTrazabilidad(), base.parametros(), base.resumen(), base.incertidumbre(), base.conformidad(),
+                base.relato(), base.observaciones(), base.aclaracion(), base.reproduccion(), base.firmas(), "",
+                base.hojaDeVida());
+
+        for (CalibrationSheet hoja : List.of(hoja(UnaCalibracion.termohigrometro().borrador()), sinEmpresa)) {
+            assertThat(CajasDelMargen.caja(RENDERER.render(hoja), "bottom-center"))
+                    .containsEntry("content", "url('" + MARCA.dataUri() + "')");
+        }
+        assertThat(CajasDelMargen.caja(RENDERER.render(sinEmpresa), "bottom-left")).containsEntry("content", "''");
     }
 }

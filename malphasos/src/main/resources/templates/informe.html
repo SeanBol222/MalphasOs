@@ -37,13 +37,21 @@
         El pie de cada página, con su número (2026-12-03, pedido por el usuario): va en las cajas del margen
         de la página porque solo Chromium sabe dónde parte el informe y cuántas páginas salen. Antes la
         continuación de la hoja 1 decía «Página 1 de 1».
+
+        En el centro, la marca «Powered by MalphasOS» con la versión (2026-12-20): un SVG que compone
+        PoweredByMark, pegado a la derecha de su caja, junto al número. Tres cajas de ancho fijo para que cada
+        una se centre en vertical por su cuenta: sin anchos, Chromium le quita sitio a la izquierda y la
+        dirección se parte. Se solapan a propósito, y la línea de arriba se pinta dos veces del mismo color.
+        El alto del margen no cambia: la paginación y ClosingAtBottom dependen de él.
       */
       @page {
         size: letter;
         margin: 0 0 30px;
 
         @bottom-left {
+          width: 410px;
           padding-left: 48px;
+          text-align: left;
           border-top: 1px solid #d7d3d3;
           font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
           font-size: 11px;
@@ -52,8 +60,18 @@
           content: '[[${hoja.pie}]]';
         }
 
+        @bottom-center {
+          width: 520px;
+          text-align: right;
+          border-top: 1px solid #d7d3d3;
+          vertical-align: middle;
+          content: url('[(${marca.dataUri})]');
+        }
+
         @bottom-right {
+          width: 100px;
           padding-right: 48px;
+          text-align: right;
           border-top: 1px solid #d7d3d3;
           font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
           font-size: 11px;

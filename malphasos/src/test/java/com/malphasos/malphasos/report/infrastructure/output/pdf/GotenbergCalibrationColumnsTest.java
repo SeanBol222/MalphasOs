@@ -11,6 +11,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.sheet.C
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -102,7 +103,7 @@ class GotenbergCalibrationColumnsTest {
 
     @BeforeAll
     static void conectar() {
-        renderer = new CalibrationHtmlRenderer(motor(), "http://localhost:5173");
+        renderer = new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7"));
         conversor = new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000));
     }
 

@@ -9,6 +9,7 @@ import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PoweredByMark;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,11 +52,12 @@ class GotenbergCalibrationCoverStripTest {
 
     @BeforeAll
     static void conectar() {
-        renderer = new CalibrationHtmlRenderer(motor(), "http://localhost:5173");
+        renderer = new CalibrationHtmlRenderer(motor(), "http://localhost:5173", new PoweredByMark("9.8.7"));
         GotenbergPdfConverter conversor =
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000));
         adaptador = new GotenbergReportPdfAdapter(
-                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173"), renderer),
+                new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173",
+                        new PoweredByMark("9.8.7")), renderer),
                 conversor);
     }
 
